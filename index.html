@@ -14,6 +14,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
   <!-- Lucide Icons for crisp UI icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- PeerJS for 100% free real-time phone-to-TV syncing (no sign-up needed!) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 
   <style>
     :root {
@@ -142,118 +144,7 @@
     import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // -------------------------------------------------------------------------
-    // 1. 50 PRE-POPULATED BOLLYWOOD SONG HINTS (1980s, 1990s, 2000s)
-    // Split evenly: 13 Text, 13 Image, 12 Audio, 12 Video
-    // -------------------------------------------------------------------------
-    const INITIAL_HINTS = [
-      // --- 13 TEXT CLUES ---
-      { id: 1, type: "text", era: "1990s", clue: "Lyrics clue: 'Tujhe dekha toh yeh jaana sanam, pyaar hota hai deewana sanam...' Iconic mustard field scene!", answer: "Tujhe Dekha Toh — Dilwale Dulhania Le Jayenge (1995)", mediaUrl: "" },
-      { id: 2, type: "text", era: "1980s", clue: "Trivia: Amitabh Bachchan & Rekha in a tulip field; title literally means 'I saw a dream'.", answer: "Dekha Ek Khwab — Silsila (1981)", mediaUrl: "" },
-      { id: 3, type: "text", era: "2000s", clue: "Lyrics clue: 'Dil mera tod diya usne, bura kyun maanu...' Heartbreak anthem starring Shah Rukh Khan & Preity Zinta.", answer: "Kal Ho Naa Ho — Kal Ho Naa Ho (2003)", mediaUrl: "" },
-      { id: 4, type: "text", era: "1990s", clue: "Trivia: Aamir Khan and Juhi Chawla sing this evergreen debut movie song about a father's pride and youth.", answer: "Papa Kehte Hain — Qayamat Se Qayamat Tak (1988)", mediaUrl: "" },
-      { id: 5, type: "text", era: "2000s", clue: "Lyrics clue: 'Pehli nazar mein kaisa jaadoo kar diya...' Romantic hit sung by Atif Aslam from a 2008 thriller.", answer: "Pehli Nazar Mein — Race (2008)", mediaUrl: "" },
-      { id: 6, type: "text", era: "1990s", clue: "Trivia: Madhuri Dixit's famous orange-saree rain dance with Anil Kapoor in a 1992 blockbuster.", answer: "Dhak Dhak Karne Laga — Beta (1992)", mediaUrl: "" },
-      { id: 7, type: "text", era: "2000s", clue: "Lyrics clue: 'Kajra re, kajra re, tere kaare kaare naina...' Features Amitabh, Abhishek, and Aishwarya Rai together!", answer: "Kajra Re — Bunty Aur Babli (2005)", mediaUrl: "" },
-      { id: 8, type: "text", era: "1980s", clue: "Trivia: Sridevi's iconic yellow saree rain song where she dances with an invisible hero.", answer: "Kaate Nahin Kat Te — Mr. India (1987)", mediaUrl: "" },
-      { id: 9, type: "text", era: "1990s", clue: "Lyrics clue: 'Kuch kuch hota hai, Rahul, tum nahi samjhoge...' Iconic friendship-to-love title track.", answer: "Kuch Kuch Hota Hai — Kuch Kuch Hota Hai (1998)", mediaUrl: "" },
-      { id: 10, type: "text", era: "2000s", clue: "Trivia: Hrithik Roshan's unforgettable debut dance track with the blue-shirt hook step on a cruise ship.", answer: "Ek Pal Ka Jeena — Kaho Naa... Pyaar Hai (2000)", mediaUrl: "" },
-      { id: 11, type: "text", era: "1980s", clue: "Lyrics clue: 'Hawa hawai, o hawa hawai...' High-energy comic classic performed by Sridevi with golden headgear.", answer: "Hawa Hawai — Mr. India (1987)", mediaUrl: "" },
-      { id: 12, type: "text", era: "2000s", clue: "Trivia: A.R. Rahman & Sonu Nigam train-ride love song starring Vivek Oberoi and Rani Mukerji.", answer: "Saathiya — Saathiya (2002)", mediaUrl: "" },
-      { id: 13, type: "text", era: "1990s", clue: "Lyrics clue: 'Aati kya Khandala?' Tapori-style playful duet sung by Aamir Khan and Alka Yagnik.", answer: "Aati Kya Khandala — Ghulam (1998)", mediaUrl: "" },
-
-      // --- 13 IMAGE HINT SLOTS ---
-      { id: 14, type: "image", era: "1990s", clue: "Visual Hint: A moving steam train in the misty hills of Ooty, red jacket, and dancers on the roof!", answer: "Chaiyya Chaiyya — Dil Se (1998)", mediaUrl: "" },
-      { id: 15, type: "image", era: "2000s", clue: "Visual Hint: Snowy Swiss alps, red dupatta flying, and a massive grand palace hall family reunion.", answer: "Suraj Hua Maddham — Kabhi Khushi Kabhie Gham (2001)", mediaUrl: "" },
-      { id: 16, type: "image", era: "1980s", clue: "Visual Hint: Disco ball lights, shiny silver jacket, and Mithun Chakraborty striking a classic pose.", answer: "I Am A Disco Dancer — Disco Dancer (1982)", mediaUrl: "" },
-      { id: 17, type: "image", era: "1990s", clue: "Visual Hint: A bright red convertible car, purple lehenga, and a lively wedding sangeet dance.", answer: "Mehendi Laga Ke Rakhna — DDLJ (1995)", mediaUrl: "" },
-      { id: 18, type: "image", era: "2000s", clue: "Visual Hint: Three friends cruising in a yellow vintage car along the scenic cliffs of Goa.", answer: "Dil Chahta Hai — Dil Chahta Hai (2001)", mediaUrl: "" },
-      { id: 19, type: "image", era: "1990s", clue: "Visual Hint: Two actresses in glittering mirror-work sarees dancing with lamps inside a giant courtyard.", answer: "Dola Re Dola — Devdas (2002)", mediaUrl: "" },
-      { id: 20, type: "image", era: "1980s", clue: "Visual Hint: Madhuri Dixit counting from 1 to 10+ on a grand stage surrounded by cheering fans.", answer: "Ek Do Teen — Tezaab (1988)", mediaUrl: "" },
-      { id: 21, type: "image", era: "2000s", clue: "Visual Hint: Rainy dark blue night, black umbrella, and a romantic dance at Marine Drive.", answer: "Tum Hi Ho — (Bonus / Classic Rain: Barso Re - Guru 2007)", mediaUrl: "" },
-      { id: 22, type: "image", era: "1990s", clue: "Visual Hint: A vibrant Holi festival courtyard splashed with pink, yellow, and orange gulal.", answer: "Rang Barse — Silsila (1981)", mediaUrl: "" },
-      { id: 23, type: "image", era: "2000s", clue: "Visual Hint: Three college friends wearing funny yellow helmets & jumping on a giant hostel bed.", answer: "All Izz Well — 3 Idiots (2009)", mediaUrl: "" },
-      { id: 24, type: "image", era: "1990s", clue: "Visual Hint: A black hat, golden stage lights, and a group dance with the lyrics 'Oh Oh Jaane Jaana'.", answer: "O O Jaane Jaana — Pyaar Kiya To Darna Kya (1998)", mediaUrl: "" },
-      { id: 25, type: "image", era: "2000s", clue: "Visual Hint: Sparkling Punjabi wedding stage, orange suits, and an energetic bhangra hook step.", answer: "Mauja Hi Mauja — Jab We Met (2007)", mediaUrl: "" },
-      { id: 26, type: "image", era: "1980s", clue: "Visual Hint: Bright blue ocean waves, white outfits, and a classic sunny beach romance.", answer: "Sagar Kinare — Saagar (1985)", mediaUrl: "" },
-
-      // --- 12 AUDIO CLIP SLOTS ---
-      { id: 27, type: "audio", era: "1990s", clue: "Audio Clue: Listen to the opening mandolin tune from the longest-running film in Indian cinema history!", answer: "DDLJ Mandolin Theme / Tujhe Dekha Toh (1995)", mediaUrl: "" },
-      { id: 28, type: "audio", era: "2000s", clue: "Audio Clue: Listen to this iconic whistle / acoustic guitar intro from a 2006 Aamir Khan college classic.", answer: "Rang De Basanti — Title Track (2006)", mediaUrl: "" },
-      { id: 29, type: "audio", era: "1980s", clue: "Audio Clue: Famous drumbeat & synth opening of Amitabh Bachchan's most famous festival song.", answer: "Rang Barse — Silsila (1981)", mediaUrl: "" },
-      { id: 30, type: "audio", era: "1990s", clue: "Audio Clue: Fast-paced flute & tabla intro from a classic 1995 A.R. Rahman romance.", answer: "Tu Hi Re — Bombay (1995)", mediaUrl: "" },
-      { id: 31, type: "audio", era: "2000s", clue: "Audio Clue: Energetic trumpet & dhol beat from a 2007 Shahid Kapoor & Kareena Kapoor hit.", answer: "Nagada Nagada — Jab We Met (2007)", mediaUrl: "" },
-      { id: 32, type: "audio", era: "1980s", clue: "Audio Clue: Iconic violin & ghungroo beat from a Rekha classical masterpiece.", answer: "In Ankhon Ki Masti — Umrao Jaan (1981)", mediaUrl: "" },
-      { id: 33, type: "audio", era: "1990s", clue: "Audio Clue: Upbeat synth riff from Govinda & Raveena Tandon's yellow-saree rain classic.", answer: "Tip Tip Barsa Paani — Mohra (1994)", mediaUrl: "" },
-      { id: 34, type: "audio", era: "2000s", clue: "Audio Clue: Soulful piano intro of a tragic love song starring Shah Rukh Khan & Preity Zinta.", answer: "Kal Ho Naa Ho — Sad Version (2003)", mediaUrl: "" },
-      { id: 35, type: "audio", era: "1990s", clue: "Audio Clue: Catchy dholak rhythm from a Salman Khan & Madhuri Dixit family wedding blockbuster.", answer: "Didi Tera Devar Deewana — Hum Aapke Hain Koun..! (1994)", mediaUrl: "" },
-      { id: 36, type: "audio", era: "2000s", clue: "Audio Clue: Iconic guitar strumming intro from a hit starring Saif Ali Khan & Rani Mukerji.", answer: "Hum Tum — Title Track (2004)", mediaUrl: "" },
-      { id: 37, type: "audio", era: "1980s", clue: "Audio Clue: Classic romantic guitar & strings intro from Rishi Kapoor's 1980 musical hit.", answer: "Om Shanti Om (Meri Umar Ke Naujawano) — Karz (1980)", mediaUrl: "" },
-      { id: 38, type: "audio", era: "2000s", clue: "Audio Clue: High-energy electric guitar riff from Hrithik Roshan & Aishwarya Rai's heist thriller.", answer: "Dhoom Again — Dhoom 2 (2006)", mediaUrl: "" },
-
-      // --- 12 VIDEO CLIP SLOTS ---
-      { id: 39, type: "video", era: "1990s", clue: "Video Clue: Iconic hook step where Shah Rukh Khan & Kajol dance in a sunlit courtyard with colorful kites.", answer: "Bole Chudiyan — Kabhi Khushi Kabhie Gham (2001)", mediaUrl: "" },
-      { id: 40, type: "video", era: "2000s", clue: "Video Clue: Watch the famous choreography with black suits, sunglasses, and synchronized jumping!", answer: "You Are My Soniya — Kabhi Khushi Kabhie Gham (2001)", mediaUrl: "" },
-      { id: 41, type: "video", era: "1980s", clue: "Video Clue: Anil Kapoor dancing in the streets with friends celebrating the song 'My Name Is...'.", answer: "My Name Is Lakhan — Ram Lakhan (1989)", mediaUrl: "" },
-      { id: 42, type: "video", era: "1990s", clue: "Video Clue: Energetic rain dance with umbrellas and neon jackets featuring Govinda & Karisma Kapoor.", answer: "Main Toh Raste Se Ja Raha Tha — Coolie No. 1 (1995)", mediaUrl: "" },
-      { id: 43, type: "video", era: "2000s", clue: "Video Clue: A grand desert palace song with folk dancers and Aishwarya Rai twirling in red & gold.", answer: "Nimbooda — Hum Dil De Chuke Sanam (1999)", mediaUrl: "" },
-      { id: 44, type: "video", era: "1990s", clue: "Video Clue: Futuristic silver costumes, mirror walls, and a legendary Prabhudeva dance sequence.", answer: "Muqabla — Humse Hai Muqabala (1994)", mediaUrl: "" },
-      { id: 45, type: "video", era: "2000s", clue: "Video Clue: Energetic Mumbai festival dance with giant drums and colorful outfits.", answer: "Morni Baga Ma / Dhol Baaje — Hum Dil De Chuke Sanam (1999)", mediaUrl: "" },
-      { id: 46, type: "video", era: "1980s", clue: "Video Clue: Sunny countryside dance with flowers and a red scooter starring young Aamir Khan.", answer: "Gazab Ka Hai Din — Qayamat Se Qayamat Tak (1988)", mediaUrl: "" },
-      { id: 47, type: "video", era: "2000s", clue: "Video Clue: Glittering red carpet party dance with dozens of classic Bollywood stars making cameos!", answer: "Deewangi Deewangi — Om Shanti Om (2007)", mediaUrl: "" },
-      { id: 48, type: "video", era: "1990s", clue: "Video Clue: Famous basketball court scene with Rahul and Anjali competing in front of cheering students.", answer: "Koi Mil Gaya — Kuch Kuch Hota Hai (1998)", mediaUrl: "" },
-      { id: 49, type: "video", era: "2000s", clue: "Video Clue: Joyful dance inside a lush green coffee plantation and waterfall in monsoon rain.", answer: "Barso Re — Guru (2007)", mediaUrl: "" },
-      { id: 50, type: "video", era: "2000s", clue: "Video Clue: Finale song with the entire cast dancing in bright kurtas waving their hands in the air.", answer: "Desi Girl — Dostana (2008)", mediaUrl: "" }
-    ];
-
-    // -------------------------------------------------------------------------
-    // 2. SOUND EFFECTS (Tone.js - no external audio URLs needed)
-    // -------------------------------------------------------------------------
-    const sfx = {
-      ready: false,
-      init() {
-        if (this.ready) return;
-        try {
-          if (typeof Tone !== 'undefined' && Tone.context.state !== 'running') {
-            Tone.start();
-          }
-          this.ready = true;
-        } catch (e) {}
-      },
-      buzz() {
-        this.init();
-        try {
-          const synth = new Tone.Synth({ oscillator: { type: "triangle" } }).toDestination();
-          synth.triggerAttackRelease("G5", "0.18");
-          setTimeout(() => synth.triggerAttackRelease("C6", "0.22"), 90);
-        } catch (e) {}
-      },
-      correct() {
-        this.init();
-        try {
-          const synth = new Tone.PolySynth().toDestination();
-          synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "0.5");
-        } catch (e) {}
-      },
-      wrong() {
-        this.init();
-        try {
-          const synth = new Tone.Sawtooth ? new Tone.Synth({ oscillator: { type: "sawtooth" } }).toDestination() : new Tone.Synth().toDestination();
-          synth.triggerAttackRelease("G2", "0.35");
-        } catch (e) {}
-      },
-      cheater() {
-        this.init();
-        try {
-          const synth = new Tone.Synth({ oscillator: { type: "square" } }).toDestination();
-          synth.triggerAttackRelease("D3", "0.15");
-          setTimeout(() => synth.triggerAttackRelease("C#3", "0.15"), 150);
-          setTimeout(() => synth.triggerAttackRelease("C3", "0.4"), 300);
-        } catch (e) {}
-      }
-    };
-
-    // -------------------------------------------------------------------------
-    // 3. STATE & FIREBASE SETUP
+    // 3. STATE & PEERJS CROSS-DEVICE SYNC (FREE, NO SIGN-UP)
     // -------------------------------------------------------------------------
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'bollywood-buzz-default';
     const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
@@ -264,9 +155,17 @@
     let currentUser = null;
     let useLocalFallback = false;
 
+    // PeerJS variables for direct phone <-> TV connection on GitHub Pages
+    let peer = null;
+    let peerConnections = []; // TV holds connections to all phones
+    let tvConn = null; // Phones hold connection to the TV
+    let peerStatus = 'connecting'; // 'connecting' | 'ready' | 'error'
+    let showHostQr = false;
+
     // App client state
     const urlParams = new URLSearchParams(window.location.search);
-    let currentRole = urlParams.get('role') || 'lobby'; // 'lobby' | 'tv' | 'host' | 'player'
+    // Go STRAIGHT to TV Display when opened normally; QR codes pass ?role=player or ?role=host
+    let currentRole = urlParams.get('role') || 'tv';
     let roomCode = (urlParams.get('room') || '').toUpperCase() || null;
     let hostPinVerified = false;
     let hostPinInput = '';
@@ -274,107 +173,356 @@
     let hostActiveTab = 'game'; // 'game' | 'teams' | 'media'
     let unsubscribeRoom = null;
 
-    // Shared real-time game state synced across TV, Host, and Players
-    let gameState = {
-      roomCode: 'DEMO',
-      hostPin: '2026',
-      phase: 'lobby', // 'lobby' | 'playing' | 'scoreboard' | 'gameover'
-      teams: {
-        boys: { name: 'Boys', score: 0 },
-        girls: { name: 'Girls', score: 0 }
-      },
-      players: {}, // { playerId: { id, name, team, joinedAt } }
-      currentRoundIndex: 0,
-      hints: INITIAL_HINTS,
-      buzzQueue: [], // [{ playerId, name, team, timestamp }]
-      guessedIds: [], // playerIds who guessed wrong this round
-      activeGuesser: null, // { playerId, name, team, source: 'buzz' | 'random' }
-      lastGuesserTeam: null, // 'boys' | 'girls'
-      revealedAnswer: false,
-      roundWinner: null, // { name, team } | null
-      cheaterAlert: null // { teamName, amount, timestamp } | null
-    };
-
-    // Helper: Random 4-char room code & 4-digit Host PIN
+    // Helper generators for room codes and PINs
     function generateRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let code = '';
-      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      for (let i = 0; i < 4; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
       return code;
     }
+
     function generatePin() {
       return '2026';
     }
 
-    // Toast helper (NO alert())
+    // Sound effects using Tone.js (safe fallback if audio context is blocked)
+    const sfx = {
+      ready: false,
+      init() {
+        try {
+          if (!this.ready && typeof Tone !== 'undefined') {
+            Tone.start();
+            this.ready = true;
+          }
+        } catch (e) {}
+      },
+      buzz() {
+        try {
+          if (typeof Tone === 'undefined') return;
+          const synth = new Tone.Synth().toDestination();
+          synth.triggerAttackRelease('A4', '0.18s');
+        } catch (e) {}
+      },
+      correct() {
+        try {
+          if (typeof Tone === 'undefined') return;
+          const synth = new Tone.PolySynth().toDestination();
+          synth.triggerAttackRelease(['C5', 'E5', 'G5'], '0.35s');
+        } catch (e) {}
+      },
+      wrong() {
+        try {
+          if (typeof Tone === 'undefined') return;
+          const synth = new Tone.Synth({ oscillator: { type: 'sawtooth' } }).toDestination();
+          synth.triggerAttackRelease('G2', '0.3s');
+        } catch (e) {}
+      },
+      cheater() {
+        try {
+          if (typeof Tone === 'undefined') return;
+          const synth = new Tone.Synth({ oscillator: { type: 'triangle' } }).toDestination();
+          synth.triggerAttackRelease('E3', '0.15s');
+          setTimeout(() => synth.triggerAttackRelease('C3', '0.25s'), 140);
+        } catch (e) {}
+      }
+    };
+
+    // Toast notification helper
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
-      const colors = {
-        success: 'bg-emerald-600/95 border-emerald-300 text-white',
-        error: 'bg-rose-600/95 border-rose-300 text-white',
-        warning: 'bg-amber-500/95 border-amber-200 text-purple-950',
-        info: 'bg-purple-800/95 border-amber-400 text-white'
+      if (!container) return;
+      const styles = {
+        success: 'bg-emerald-900/95 border-emerald-400 text-emerald-100',
+        error: 'bg-rose-900/95 border-rose-400 text-rose-100',
+        warning: 'bg-amber-900/95 border-amber-400 text-amber-100',
+        info: 'bg-purple-900/95 border-purple-300 text-purple-100'
       };
-      const el = document.createElement('div');
-      el.className = `pointer-events-auto rounded-2xl border px-4 py-3 shadow-xl font-semibold text-sm animate-pop-in flex items-center gap-2 ${colors[type] || colors.info}`;
-      el.innerHTML = `<span>${message}</span>`;
-      container.appendChild(el);
+      const toast = document.createElement('div');
+      toast.className = `px-4 py-3 rounded-2xl border shadow-xl text-sm font-bold animate-pop-in ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
       setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transition = 'opacity 0.25s ease';
-        setTimeout(() => el.remove(), 260);
-      }, 3200);
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3000);
     }
 
-    // Modal helper
-    function openModal(html) {
+    // Modal helpers
+    function openModal(htmlContent) {
       const overlay = document.getElementById('modal-overlay');
       const content = document.getElementById('modal-content');
-      content.innerHTML = html;
+      if (!overlay || !content) return;
+      content.innerHTML = htmlContent;
       overlay.classList.remove('hidden');
       overlay.classList.add('flex');
     }
+
     window.closeModal = function() {
       const overlay = document.getElementById('modal-overlay');
+      if (!overlay) return;
       overlay.classList.add('hidden');
       overlay.classList.remove('flex');
     };
 
-    // Build QR URL pointing straight to Player Join screen for this room
+    window.editPlayerProfile = function() {
+      playerInfo = { ...playerInfo, id: null };
+      render();
+    };
+
+    // 50 Bollywood song hints across 80s, 90s & 2000s split evenly across text, image, audio & video
+    const INITIAL_HINTS = [
+      // Text clues (13)
+      { id: 1, era: '90s', type: 'text', clue: 'Shah Rukh Khan and Kajol dance in the rain on a train track in this DDLJ classic.', answer: 'Mere Khwabon Mein Jo Aaye (Dilwale Dulhania Le Jayenge, 1995)', mediaUrl: '' },
+      { id: 2, era: '80s', type: 'text', clue: 'Sridevi dances in a bright yellow saree in the rain in this Mr. India hit.', answer: 'Kaate Nahin Kat Te (Mr. India, 1987)', mediaUrl: '' },
+      { id: 3, era: '2000s', type: 'text', clue: 'This upbeat Kal Ho Naa Ho title track celebrates living every moment to the fullest.', answer: 'It’s the Time to Disco / Maahi Ve (Kal Ho Naa Ho, 2003)', mediaUrl: '' },
+      { id: 4, era: '90s', type: 'text', clue: 'A playful wedding song from Hum Aapke Hain Koun..! featuring a cheeky shoe-stealing tradition.', answer: 'Joote De Do Paise Le Lo (Hum Aapke Hain Koun..!, 1994)', mediaUrl: '' },
+      { id: 5, era: '80s', type: 'text', clue: 'Amitabh Bachchan sings this iconic qawwali in a white suit with a rose.', answer: 'Rang Barse Bheege Chunar Wali (Silsila, 1981)', mediaUrl: '' },
+      { id: 6, era: '2000s', type: 'text', clue: 'Hrithik Roshan and Preity Zinta groove in a retro-style club track from Koi... Mil Gaya.', answer: 'Idhar Chala Main Udhar Chala (Koi... Mil Gaya, 2003)', mediaUrl: '' },
+      { id: 7, era: '90s', type: 'text', clue: 'A dreamy Kuch Kuch Hota Hai romance song sung by Udit Narayan and Alka Yagnik.', answer: 'Kuch Kuch Hota Hai Title Track (1998)', mediaUrl: '' },
+      { id: 8, era: '80s', type: 'text', clue: 'Rishi Kapoor and Padmini Kolhapure star in this blockbuster musical romance.', answer: 'Teri Rab Ne Bana Di / Pyar Karne Wale (Prem Rog, 1982)', mediaUrl: '' },
+      { id: 9, era: '2000s', type: 'text', clue: 'A high-energy Dhoom title track that became an instant party anthem.', answer: 'Dhoom Machale (Dhoom, 2004)', mediaUrl: '' },
+      { id: 10, era: '90s', type: 'text', clue: 'Madhuri Dixit performs a famous classical-meets-folk dance in this 1993 hit.', answer: 'Choli Ke Peeche Kya Hai (Khalnayak, 1993)', mediaUrl: '' },
+      { id: 11, era: '80s', type: 'text', clue: 'Bappi Lahiri’s disco beat powered this Mithun Chakraborty dance classic.', answer: 'Jimmy Jimmy Aaja Aaja (Disco Dancer, 1982)', mediaUrl: '' },
+      { id: 12, era: '2000s', type: 'text', clue: 'A soulful A.R. Rahman melody from Rang De Basanti celebrating freedom and youth.', answer: 'Masti Ki Paathshala / Luka Chuppi (Rang De Basanti, 2006)', mediaUrl: '' },
+      { id: 13, era: '90s', type: 'text', clue: 'A fun, fast-paced Dil To Pagal Hai song about friendship and falling in love.', answer: 'Le Gayi (Dil To Pagal Hai, 1997)', mediaUrl: '' },
+
+      // Image hint slots (13)
+      { id: 14, era: '90s', type: 'image', clue: 'Spot the iconic 90s romance vibe! Guess this song from Dil To Pagal Hai.', answer: 'Are Re Are Ye Kya Hua (Dil To Pagal Hai, 1997)', mediaUrl: '' },
+      { id: 15, era: '80s', type: 'image', clue: 'Classic 80s Bollywood glamour! Name the song from this look.', answer: 'Hawa Hawaii (Mr. India, 1987)', mediaUrl: '' },
+      { id: 16, era: '2000s', type: 'image', clue: 'Vibrant 2000s wedding/party energy! Which song is this?', answer: 'Bole Chudiyan (Kabhi Khushi Kabhie Gham..., 2001)', mediaUrl: '' },
+      { id: 17, era: '90s', type: 'image', clue: 'A super-hit 90s road/train/celebration scene—name the song!', answer: 'Chaiyya Chaiyya (Dil Se.., 1998)', mediaUrl: '' },
+      { id: 18, era: '80s', type: 'image', clue: 'Retro 80s vibes! Guess the track.', answer: 'Om Shanti Om (Karz, 1980)', mediaUrl: '' },
+      { id: 19, era: '2000s', type: 'image', clue: 'Cool 2000s college/friendship aesthetic! Which song matches?', answer: 'Koi Kahe Kehta Rahe (Dil Chahta Hai, 2001)', mediaUrl: '' },
+      { id: 20, era: '90s', type: 'image', clue: '90s festive romance! Name this song.', answer: 'Didi Tera Devar Deewana (Hum Aapke Hain Koun..!, 1994)', mediaUrl: '' },
+      { id: 21, era: '80s', type: 'image', clue: '80s dance floor classic—can you guess the song?', answer: 'Yaad Aa Raha Hai (Disco Dancer, 1982)', mediaUrl: '' },
+      { id: 22, era: '2000s', type: 'image', clue: '2000s glamorous dance number—guess the song!', answer: 'Kajra Re (Bunty Aur Babli, 2005)', mediaUrl: '' },
+      { id: 23, era: '90s', type: 'image', clue: '90s monsoon/rainy day romance—name the track!', answer: 'Tip Tip Barsa Paani (Mohra, 1994)', mediaUrl: '' },
+      { id: 24, era: '80s', type: 'image', clue: '80s drama & emotion—which song is this?', answer: 'Zindagi Har Kadam Ek Nai Jung Hai (Meri Jung, 1985)', mediaUrl: '' },
+      { id: 25, era: '2000s', type: 'image', clue: '2000s festive celebration—guess the song!', answer: 'Dola Re Dola (Devdas, 2002)', mediaUrl: '' },
+      { id: 26, era: '90s', type: 'image', clue: '90s evergreen duet—name the song!', answer: 'Pehla Nasha (Jo Jeeta Wohi Sikandar, 1992)', mediaUrl: '' },
+
+      // Audio clip slots (12)
+      { id: 27, era: '90s', type: 'audio', clue: 'Listen closely to this 90s melody and name the song!', answer: 'Tujhe Dekha To (Dilwale Dulhania Le Jayenge, 1995)', mediaUrl: '' },
+      { id: 28, era: '80s', type: 'audio', clue: 'Catchy 80s beat! Which song is playing?', answer: 'Ek Do Teen (Tezaab, 1988)', mediaUrl: '' },
+      { id: 29, era: '2000s', type: 'audio', clue: 'Upbeat 2000s rhythm—name this Bollywood hit!', answer: 'Koi Mil Gaya Title Track (2003)', mediaUrl: '' },
+      { id: 30, era: '90s', type: 'audio', clue: 'Romantic 90s tune—can you identify it?', answer: 'Chura Ke Dil Mera (Main Khiladi Tu Anari, 1994)', mediaUrl: '' },
+      { id: 31, era: '80s', type: 'audio', clue: 'Classic 80s Kishore Kumar / Asha Bhosle vibe—guess the song!', answer: 'Chandni O Meri Chandni (Chandni, 1989)', mediaUrl: '' },
+      { id: 32, era: '2000s', type: 'audio', clue: 'Energetic 2000s hook—name the song!', answer: 'Mauja Hi Mauja (Jab We Met, 2007)', mediaUrl: '' },
+      { id: 33, era: '90s', type: 'audio', clue: '90s feel-good anthem—which song is this?', answer: 'Aankhon Mein Base Ho Tum (Takkar, 1995)', mediaUrl: '' },
+      { id: 34, era: '80s', type: 'audio', clue: '80s musical nostalgia—guess the track!', answer: 'Mere Sang Sang (Chandni, 1989)', mediaUrl: '' },
+      { id: 35, era: '2000s', type: 'audio', clue: '2000s wedding/sangeet favorite—name the song!', answer: 'Sajda / Mahi Ve (Kal Ho Naa Ho, 2003)', mediaUrl: '' },
+      { id: 36, era: '90s', type: 'audio', clue: '90s chartbuster—can you name it?', answer: 'Ruk Ja O Dil Deewane (Dilwale Dulhania Le Jayenge, 1995)', mediaUrl: '' },
+      { id: 37, era: '80s', type: 'audio', clue: '80s dance classic—guess the song!', answer: 'Raat Baaki Baat Baaki (Namak Halaal, 1982)', mediaUrl: '' },
+      { id: 38, era: '2000s', type: 'audio', clue: '2000s blockbuster melody—name the song!', answer: 'Kal Ho Naa Ho Title Track (2003)', mediaUrl: '' },
+
+      // Video clip slots (12)
+      { id: 39, era: '90s', type: 'video', clue: 'Watch the 90s choreography—which song is this?', answer: 'Dhak Dhak Karne Laga (Beta, 1992)', mediaUrl: '' },
+      { id: 40, era: '80s', type: 'video', clue: 'Iconic 80s dance sequence—name the song!', answer: 'Pag Ghungroo Baandh (Namak Halaal, 1982)', mediaUrl: '' },
+      { id: 41, era: '2000s', type: 'video', clue: 'High-energy 2000s dance clip—guess the song!', answer: 'Senorita / Desi Girl (Dostana, 2008)', mediaUrl: '' },
+      { id: 42, era: '90s', type: 'video', clue: 'Classic 90s romance scene—which song is it?', answer: 'Yeh Kaali Kaali Aankhen (Baazigar, 1993)', mediaUrl: '' },
+      { id: 43, era: '80s', type: 'video', clue: '80s Bollywood drama & music—name the song!', answer: 'Dard-E-Dil (Karz, 1980)', mediaUrl: '' },
+      { id: 44, era: '2000s', type: 'video', clue: '2000s road trip & celebration—guess the song!', answer: 'Woh Ladki Hai Kahan (Dil Chahta Hai, 2001)', mediaUrl: '' },
+      { id: 45, era: '90s', type: 'video', clue: '90s festive song—can you name it?', answer: 'M Bole To (Jaane Tu... Ya Jaane Na / 90s Classics)', mediaUrl: '' },
+      { id: 46, era: '80s', type: 'video', clue: '80s disco/party clip—which song is this?', answer: 'Jawani Janeman (Namak Halaal, 1982)', mediaUrl: '' },
+      { id: 47, era: '2000s', type: 'video', clue: '2000s upbeat dance number—name the song!', answer: 'Crazy Kia Re (Dhoom 2, 2006)', mediaUrl: '' },
+      { id: 48, era: '90s', type: 'video', clue: '90s iconic song—guess the title!', answer: 'Tum Paas Aaye (Kuch Kuch Hota Hai, 1998)', mediaUrl: '' },
+      { id: 49, era: '80s', type: 'video', clue: '80s memorable melody—which song is it?', answer: 'Tu Mujhe Kabool (Khuda Gawah / 80s Classics)', mediaUrl: '' },
+      { id: 50, era: '2000s', type: 'video', clue: '2000s grand finale vibe—name the song!', answer: 'Deewangi Deewangi (Om Shanti Om, 2007)', mediaUrl: '' }
+    ];
+
+    let gameState = {
+      roomCode: '',
+      hostPin: '2026',
+      phase: 'lobby',
+      teams: {
+        boys: { name: 'Boys', score: 0 },
+        girls: { name: 'Girls', score: 0 }
+      },
+      players: {},
+      currentRoundIndex: 0,
+      hints: JSON.parse(JSON.stringify(INITIAL_HINTS)),
+      buzzQueue: [],
+      guessedIds: [],
+      activeGuesser: null,
+      lastGuesserTeam: null,
+      revealedAnswer: false,
+      roundWinner: null,
+      cheaterAlert: null
+    };
+
+    // Build QR URLs pointing straight to Player Join or Host Login for this room
     function getPlayerJoinUrl(code) {
       const base = window.location.href.split('?')[0];
       return `${base}?role=player&room=${encodeURIComponent(code)}`;
+    }
+    function getHostJoinUrl(code) {
+      const base = window.location.href.split('?')[0];
+      return `${base}?role=host&room=${encodeURIComponent(code)}`;
     }
     function getQrImageUrl(text) {
       return `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&color=16062c&bgcolor=ffffff&data=${encodeURIComponent(text)}`;
     }
 
-    // Sync state to Firestore (or BroadcastChannel fallback if offline)
-    const localChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('filmy_buzz_sync') : null;
-    if (localChannel) {
-      localChannel.onmessage = (e) => {
-        if (useLocalFallback && e.data && e.data.roomCode === roomCode) {
-          gameState = e.data;
-          render();
-        }
-      };
-    }
-
-    async function saveGameState(partialUpdate = null) {
-      if (partialUpdate) {
-        gameState = { ...gameState, ...partialUpdate };
+    // Toggle Fullscreen for TV Display
+    window.toggleFullscreen = function() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {
+          showToast('Fullscreen is not supported in this browser.', 'warning');
+        });
+      } else {
+        document.exitFullscreen?.();
       }
-      if (useLocalFallback || !db || !currentUser) {
-        if (localChannel) localChannel.postMessage(gameState);
-        render();
+    };
+
+    // Toggle Host QR modal on TV
+    window.toggleHostQrModal = function() {
+      showHostQr = !showHostQr;
+      if (showHostQr) {
+        const hostUrl = getHostJoinUrl(gameState.roomCode);
+        openModal(`
+          <div class="text-center">
+            <div class="inline-block px-3 py-1 rounded-full bg-pink-500/20 text-pink-300 text-xs font-bold uppercase tracking-wider mb-3">Host Phone Only</div>
+            <h3 class="font-display text-2xl font-black text-white mb-2">Scan with Host Phone</h3>
+            <p class="text-purple-200/80 text-xs mb-4">This opens the Host Remote login screen. Enter your private PIN to unlock.</p>
+            <div class="bg-white rounded-2xl p-3 inline-block shadow-2xl mx-auto mb-4">
+              <img src="${getQrImageUrl(hostUrl)}" alt="Host Remote QR Code" class="w-52 h-52 rounded-xl" />
+            </div>
+            <div class="text-xs text-purple-200/70 mb-4">Room Code: <strong class="text-amber-300 tracking-widest">${gameState.roomCode}</strong></div>
+            <button onclick="showHostQr = false; window.closeModal();" class="w-full py-3 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-bold transition">Hide Host QR</button>
+          </div>
+        `);
+      } else {
+        window.closeModal();
+      }
+    };
+
+    // PeerJS: TV hosts the live room and broadcasts state to all connected phones
+    function initTvPeer(code) {
+      if (typeof Peer === 'undefined') return;
+      if (window.self !== window.top && window.location.protocol !== 'https:') {
+        peerStatus = 'local-only';
         return;
       }
       try {
-        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode);
-        await setDoc(ref, gameState);
+        if (peer) { try { peer.destroy(); } catch (e) {} }
+        const peerId = `filmybuzz-${code.toLowerCase()}`;
+        peer = new Peer(peerId);
+        peerStatus = 'connecting';
+
+        peer.on('open', () => {
+          peerStatus = 'ready';
+          render();
+        });
+
+        peer.on('connection', (conn) => {
+          peerConnections.push(conn);
+          conn.on('open', () => {
+            // Immediately send current game state to the newly joined phone
+            try {
+              conn.send({ type: 'STATE_SYNC', state: gameState });
+            } catch (e) {}
+          });
+          conn.on('data', (data) => {
+            if (data && data.type === 'STATE_UPDATE' && data.state) {
+              gameState = data.state;
+              broadcastStateToPhones();
+              render();
+            } else if (data && data.type === 'PLAYER_JOIN' && data.player) {
+              gameState.players = { ...(gameState.players || {}), [data.player.id]: data.player };
+              broadcastStateToPhones();
+              render();
+            } else if (data && data.type === 'PLAYER_BUZZ' && data.entry) {
+              const queue = Array.isArray(gameState.buzzQueue) ? [...gameState.buzzQueue] : [];
+              if (!queue.some(b => b.playerId === data.entry.playerId)) {
+                queue.push(data.entry);
+                gameState.buzzQueue = queue;
+                if (!gameState.activeGuesser) {
+                  gameState.activeGuesser = {
+                    playerId: data.entry.playerId,
+                    name: data.entry.name,
+                    team: data.entry.team,
+                    source: 'buzz'
+                  };
+                  gameState.lastGuesserTeam = data.entry.team;
+                }
+                sfx.buzz();
+                broadcastStateToPhones();
+                render();
+              }
+            }
+          });
+          conn.on('close', () => {
+            peerConnections = peerConnections.filter(c => c !== conn);
+          });
+        });
+
+        peer.on('error', (err) => {
+          console.warn('PeerJS TV error:', err);
+          peerStatus = 'error';
+          try { peer?.destroy(); } catch (e) {}
+        });
       } catch (err) {
-        console.error('Sync error:', err);
-        showToast('Sync error: ' + err.message, 'error');
+        console.warn('PeerJS unavailable in this environment:', err);
+        peerStatus = 'error';
+      }
+    }
+
+    function broadcastStateToPhones() {
+      peerConnections.forEach(conn => {
+        try {
+          if (conn.open) conn.send({ type: 'STATE_SYNC', state: gameState });
+        } catch (e) {}
+      });
+    }
+
+    // PeerJS: Phone (Host or Player) connects to the TV room
+    function connectPhoneToTv(code, onReady) {
+      if (typeof Peer === 'undefined') return;
+      try {
+        if (tvConn && tvConn.open && roomCode === code) {
+          if (onReady) onReady();
+          return;
+        }
+        if (peer) { try { peer.destroy(); } catch (e) {} }
+        peer = new Peer();
+        peerStatus = 'connecting';
+        roomCode = code.toUpperCase();
+
+        peer.on('open', () => {
+          try {
+            const targetId = `filmybuzz-${roomCode.toLowerCase()}`;
+            tvConn = peer.connect(targetId, { reliable: true });
+            tvConn.on('open', () => {
+              peerStatus = 'ready';
+              showToast(`Connected to TV Room ${roomCode}!`, 'success');
+              if (onReady) onReady();
+              render();
+            });
+            tvConn.on('data', (data) => {
+              if (data && data.type === 'STATE_SYNC' && data.state) {
+                gameState = data.state;
+                render();
+              }
+            });
+            tvConn.on('error', (err) => {
+              peerStatus = 'error';
+              console.warn('PeerJS Phone error:', err);
+            });
+          } catch (e) {
+            peerStatus = 'error';
+          }
+        });
+        peer.on('error', (err) => {
+          peerStatus = 'error';
+          console.warn('PeerJS Phone init error:', err);
+          try { peer?.destroy(); } catch (e) {}
+        });
+      } catch (err) {
+        peerStatus = 'error';
+        console.warn('PeerJS phone connection skipped:', err);
       }
     }
 
@@ -398,6 +546,45 @@
       }, (err) => {
         console.error('Snapshot error:', err);
       });
+    }
+
+    // Saves partial or full game state updates across Firestore (if available), PeerJS, and same-browser tabs
+    async function saveGameState(partial = {}) {
+      try {
+        gameState = {
+          ...gameState,
+          ...partial,
+          roomCode: partial.roomCode || gameState.roomCode || roomCode || ''
+        };
+        if (gameState.roomCode && !roomCode) {
+          roomCode = gameState.roomCode;
+        }
+
+        // Persist locally as a reliable same-device fallback
+        if (gameState.roomCode) {
+          try {
+            localStorage.setItem(`filmybuzz_room_${gameState.roomCode}`, JSON.stringify(gameState));
+          } catch (e) {}
+        }
+
+        // Sync directly with connected devices over PeerJS
+        if (currentRole === 'tv') {
+          broadcastStateToPhones();
+        } else if (tvConn && tvConn.open) {
+          tvConn.send({ type: 'STATE_UPDATE', state: gameState });
+        }
+
+        // Sync with Firestore if configured and authenticated
+        if (!useLocalFallback && db && currentUser && gameState.roomCode) {
+          const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', gameState.roomCode);
+          await setDoc(ref, gameState, { merge: true });
+        }
+
+        render();
+      } catch (err) {
+        console.warn('Error saving game state:', err);
+        render();
+      }
     }
 
     async function createNewRoom() {
@@ -424,6 +611,7 @@
         cheaterAlert: null
       };
       subscribeToRoom(newCode);
+      if (currentRole === 'tv') initTvPeer(newCode);
       await saveGameState();
       return newCode;
     }
@@ -457,22 +645,15 @@
       const pinInput = document.getElementById('host-pin-input')?.value?.trim();
       if (!pinInput) return showToast('Enter the 4-digit Host PIN!', 'warning');
 
-      subscribeToRoom(codeInput);
-      setTimeout(() => {
-        if (pinInput === '2026') {
-          hostPinVerified = true;
-          hostPinInput = pinInput;
-          showToast('Host Remote unlocked!', 'success');
-          render();
-        } else {
-          showToast('Incorrect Host PIN!', 'error');
-        }
-      }, 250);
-    };
+      if (pinInput !== '2026') {
+        return showToast('Incorrect Host PIN!', 'error');
+      }
 
-    window.editPlayerProfile = function() {
-      if (gameState.phase !== 'lobby') return;
-      playerInfo = { id: null, name: playerInfo.name || '', team: playerInfo.team || 'boys' };
+      subscribeToRoom(codeInput);
+      connectPhoneToTv(codeInput);
+      hostPinVerified = true;
+      hostPinInput = pinInput;
+      showToast('Host Remote unlocked!', 'success');
       render();
     };
 
@@ -497,6 +678,13 @@
         team: teamChoice,
         joinedAt: Date.now()
       };
+      if (tvConn && tvConn.open) {
+        tvConn.send({ type: 'PLAYER_JOIN', player: updatedPlayers[pId] });
+      } else {
+        connectPhoneToTv(roomInput, () => {
+          tvConn?.send({ type: 'PLAYER_JOIN', player: updatedPlayers[pId] });
+        });
+      }
       await saveGameState({ players: updatedPlayers });
       showToast(`Joined ${gameState.teams[teamChoice].name}!`, 'success');
       render();
@@ -515,6 +703,9 @@
         team: playerInfo.team,
         timestamp: Date.now()
       };
+      if (tvConn && tvConn.open) {
+        tvConn.send({ type: 'PLAYER_BUZZ', entry });
+      }
       queue.push(entry);
 
       const update = { buzzQueue: queue };
@@ -792,23 +983,29 @@
 
       // Top scoreboard bar
       const headerBar = `
-        <header class="w-full px-6 py-4 flex items-center justify-between gap-4 border-b border-amber-400/25 bg-purple-950/60 backdrop-blur-md">
+        <header class="w-full px-4 sm:px-6 py-3 flex items-center justify-between gap-3 border-b border-amber-400/25 bg-purple-950/60 backdrop-blur-md">
           <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-pink-500 flex items-center justify-center text-2xl shadow-lg">🎬</div>
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-pink-500 flex items-center justify-center text-2xl shadow-lg">🎬</div>
             <div>
-              <h1 class="font-display text-2xl font-black tracking-tight text-amber-300 leading-none">FILMY BUZZ!</h1>
+              <h1 class="font-display text-xl sm:text-2xl font-black tracking-tight text-amber-300 leading-none">FILMY BUZZ!</h1>
               <p class="text-xs text-purple-200/80 font-semibold mt-0.5">Room: <span class="text-white tracking-widest">${gameState.roomCode}</span> • Round ${(gameState.currentRoundIndex || 0) + 1} / ${gameState.hints.length}</p>
             </div>
           </div>
 
-          <div class="flex items-center gap-4">
-            <div class="px-5 py-2 rounded-2xl bg-sky-900/70 border-2 border-sky-400/70 text-center min-w-[130px]">
-              <div class="text-xs uppercase font-bold text-sky-200 truncate max-w-[130px]">${gameState.teams.boys.name}</div>
-              <div class="font-display text-3xl font-black text-white leading-tight">${gameState.teams.boys.score}</div>
+          <div class="flex items-center gap-2 sm:gap-3">
+            <button onclick="window.toggleHostQrModal()" class="px-3 py-2 rounded-xl bg-pink-600/30 hover:bg-pink-600/50 border border-pink-400/50 text-pink-200 text-xs font-bold transition whitespace-nowrap" title="Show Host Phone QR Code">
+              🔐 Host QR
+            </button>
+            <button onclick="window.toggleFullscreen()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition whitespace-nowrap" title="Toggle Fullscreen">
+              ⛶ Fullscreen
+            </button>
+            <div class="px-4 py-1.5 rounded-2xl bg-sky-900/70 border-2 border-sky-400/70 text-center min-w-[100px] sm:min-w-[125px]">
+              <div class="text-[10px] uppercase font-bold text-sky-200 truncate max-w-[110px]">${gameState.teams.boys.name}</div>
+              <div class="font-display text-2xl sm:text-3xl font-black text-white leading-tight">${gameState.teams.boys.score}</div>
             </div>
-            <div class="px-5 py-2 rounded-2xl bg-pink-900/70 border-2 border-pink-400/70 text-center min-w-[130px]">
-              <div class="text-xs uppercase font-bold text-pink-200 truncate max-w-[130px]">${gameState.teams.girls.name}</div>
-              <div class="font-display text-3xl font-black text-white leading-tight">${gameState.teams.girls.score}</div>
+            <div class="px-4 py-1.5 rounded-2xl bg-pink-900/70 border-2 border-pink-400/70 text-center min-w-[100px] sm:min-w-[125px]">
+              <div class="text-[10px] uppercase font-bold text-pink-200 truncate max-w-[110px]">${gameState.teams.girls.name}</div>
+              <div class="font-display text-2xl sm:text-3xl font-black text-white leading-tight">${gameState.teams.girls.score}</div>
             </div>
           </div>
         </header>
@@ -1278,9 +1475,22 @@
 
       if (roomCode) {
         subscribeToRoom(roomCode);
+        if (currentRole === 'player' || currentRole === 'host') {
+          connectPhoneToTv(roomCode);
+        } else if (currentRole === 'tv') {
+          initTvPeer(roomCode);
+        }
+      } else if (currentRole === 'tv') {
+        await createNewRoom();
       }
       render();
     }
+
+    window.addEventListener('unhandledrejection', (event) => {
+      if (event.reason && String(event.reason).includes('WebSocket')) {
+        event.preventDefault();
+      }
+    });
 
     window.addEventListener('load', initApp);
   </script>
