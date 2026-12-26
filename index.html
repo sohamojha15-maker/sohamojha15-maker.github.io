@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Filmy Buzz! — Bollywood Song Guessing Game</title>
+  <title>Bolly Buzz — Bollywood Song Guessing Game</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & Poppins for vibrant game-show readability -->
@@ -131,7 +131,7 @@
         <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-500/20 border-2 border-amber-400 mb-4 animate-spin">
           <span class="text-2xl">🎬</span>
         </div>
-        <h2 class="font-display text-2xl font-bold text-amber-300">Loading Filmy Buzz...</h2>
+        <h2 class="font-display text-2xl font-bold text-amber-300">Loading Bolly Buzz...</h2>
         <p class="text-purple-200/80 text-sm mt-1">Connecting to live game room</p>
       </div>
     </div>
@@ -161,6 +161,7 @@
     let tvConn = null; // Phones hold connection to the TV
     let peerStatus = 'connecting'; // 'connecting' | 'ready' | 'error'
     let showHostQr = false;
+    let buzzerLock = false; // Prevents double-tap race conditions on simultaneous buzzes
 
     // App client state
     const urlParams = new URLSearchParams(window.location.search);
@@ -271,66 +272,66 @@
       playerInfo = { ...playerInfo, id: null };
       render();
     };
-
-    // 50 Bollywood song hints across 80s, 90s & 2000s split evenly across text, image, audio & video
+    // 50 verified Bollywood song hints across 80s, 90s & 2000s (no movie names in clues!)
+    // Split evenly: 13 text, 13 image, 12 audio, 12 video
     const INITIAL_HINTS = [
       // Text clues (13)
-      { id: 1, era: '90s', type: 'text', clue: 'Shah Rukh Khan and Kajol dance in the rain on a train track in this DDLJ classic.', answer: 'Mere Khwabon Mein Jo Aaye (Dilwale Dulhania Le Jayenge, 1995)', mediaUrl: '' },
-      { id: 2, era: '80s', type: 'text', clue: 'Sridevi dances in a bright yellow saree in the rain in this Mr. India hit.', answer: 'Kaate Nahin Kat Te (Mr. India, 1987)', mediaUrl: '' },
-      { id: 3, era: '2000s', type: 'text', clue: 'This upbeat Kal Ho Naa Ho title track celebrates living every moment to the fullest.', answer: 'It’s the Time to Disco / Maahi Ve (Kal Ho Naa Ho, 2003)', mediaUrl: '' },
-      { id: 4, era: '90s', type: 'text', clue: 'A playful wedding song from Hum Aapke Hain Koun..! featuring a cheeky shoe-stealing tradition.', answer: 'Joote De Do Paise Le Lo (Hum Aapke Hain Koun..!, 1994)', mediaUrl: '' },
-      { id: 5, era: '80s', type: 'text', clue: 'Amitabh Bachchan sings this iconic qawwali in a white suit with a rose.', answer: 'Rang Barse Bheege Chunar Wali (Silsila, 1981)', mediaUrl: '' },
-      { id: 6, era: '2000s', type: 'text', clue: 'Hrithik Roshan and Preity Zinta groove in a retro-style club track from Koi... Mil Gaya.', answer: 'Idhar Chala Main Udhar Chala (Koi... Mil Gaya, 2003)', mediaUrl: '' },
-      { id: 7, era: '90s', type: 'text', clue: 'A dreamy Kuch Kuch Hota Hai romance song sung by Udit Narayan and Alka Yagnik.', answer: 'Kuch Kuch Hota Hai Title Track (1998)', mediaUrl: '' },
-      { id: 8, era: '80s', type: 'text', clue: 'Rishi Kapoor and Padmini Kolhapure star in this blockbuster musical romance.', answer: 'Teri Rab Ne Bana Di / Pyar Karne Wale (Prem Rog, 1982)', mediaUrl: '' },
-      { id: 9, era: '2000s', type: 'text', clue: 'A high-energy Dhoom title track that became an instant party anthem.', answer: 'Dhoom Machale (Dhoom, 2004)', mediaUrl: '' },
-      { id: 10, era: '90s', type: 'text', clue: 'Madhuri Dixit performs a famous classical-meets-folk dance in this 1993 hit.', answer: 'Choli Ke Peeche Kya Hai (Khalnayak, 1993)', mediaUrl: '' },
-      { id: 11, era: '80s', type: 'text', clue: 'Bappi Lahiri’s disco beat powered this Mithun Chakraborty dance classic.', answer: 'Jimmy Jimmy Aaja Aaja (Disco Dancer, 1982)', mediaUrl: '' },
-      { id: 12, era: '2000s', type: 'text', clue: 'A soulful A.R. Rahman melody from Rang De Basanti celebrating freedom and youth.', answer: 'Masti Ki Paathshala / Luka Chuppi (Rang De Basanti, 2006)', mediaUrl: '' },
-      { id: 13, era: '90s', type: 'text', clue: 'A fun, fast-paced Dil To Pagal Hai song about friendship and falling in love.', answer: 'Le Gayi (Dil To Pagal Hai, 1997)', mediaUrl: '' },
+      { id: 1, era: '90s', type: 'text', clue: 'A rainy train-track romance where the lead pair dances in pouring water as the train rolls past.', answer: 'Mere Khwabon Mein Jo Aaye (Dilwale Dulhania Le Jayenge, 1995)', mediaUrl: '' },
+      { id: 2, era: '80s', type: 'text', clue: 'An iconic monsoon dance in a bright yellow saree where the heroine teases her partner in the rain.', answer: 'Kaate Nahin Kat Te (Mr. India, 1987)', mediaUrl: '' },
+      { id: 3, era: '2000s', type: 'text', clue: 'A high-energy party anthem sung by Shaan and KK that tells everyone it is time to hit the dance floor.', answer: 'It’s the Time to Disco (Kal Ho Naa Ho, 2003)', mediaUrl: '' },
+      { id: 4, era: '90s', type: 'text', clue: 'A playful wedding song built around the fun tradition of hiding the groom’s shoes for a ransom.', answer: 'Joote De Do Paise Le Lo (Hum Aapke Hain Koun..!, 1994)', mediaUrl: '' },
+      { id: 5, era: '80s', type: 'text', clue: 'A spirited Holi celebration song sung by Amitabh Bachchan with playful teasing and colorful gulal.', answer: 'Rang Barse Bheege Chunar Wali (Silsila, 1981)', mediaUrl: '' },
+      { id: 6, era: '2000s', type: 'text', clue: 'A breezy, upbeat track sung by Alka Yagnik and Udit Narayan with a cheerful whistling hook.', answer: 'Idhar Chala Main Udhar Chala (Koi... Mil Gaya, 2003)', mediaUrl: '' },
+      { id: 7, era: '90s', type: 'text', clue: 'A dreamy college-romance title track about unspoken feelings and butterflies whenever a crush walks by.', answer: 'Kuch Kuch Hota Hai (1998)', mediaUrl: '' },
+      { id: 8, era: '80s', type: 'text', clue: 'A classic 80s disco-pop hit composed by Bappi Lahiri with an unforgettable repeated hook.', answer: 'Jimmy Jimmy Aaja Aaja (Disco Dancer, 1982)', mediaUrl: '' },
+      { id: 9, era: '2000s', type: 'text', clue: 'A fast-paced action-thriller title song sung by Sunidhi Chauhan that became a 2000s party staple.', answer: 'Dhoom Machale (Dhoom, 2004)', mediaUrl: '' },
+      { id: 10, era: '90s', type: 'text', clue: 'A dramatic, folk-infused dance number sung by Alka Yagnik and Ila Arun that sparked huge buzz in 1993.', answer: 'Choli Ke Peeche Kya Hai (Khalnayak, 1993)', mediaUrl: '' },
+      { id: 11, era: '80s', type: 'text', clue: 'A lively qawwali-style celebration number filmed in a grand hall with upbeat percussion.', answer: 'Pag Ghungroo Baandh (Namak Halaal, 1982)', mediaUrl: '' },
+      { id: 12, era: '2000s', type: 'text', clue: 'A soulful, poetic track composed by A.R. Rahman with moving vocals about memory and longing.', answer: 'Luka Chuppi (Rang De Basanti, 2006)', mediaUrl: '' },
+      { id: 13, era: '90s', type: 'text', clue: 'A peppy, upbeat dance track from a Yash Chopra musical about love blooming among dancers.', answer: 'Le Gayi (Dil To Pagal Hai, 1997)', mediaUrl: '' },
 
-      // Image hint slots (13)
-      { id: 14, era: '90s', type: 'image', clue: 'Spot the iconic 90s romance vibe! Guess this song from Dil To Pagal Hai.', answer: 'Are Re Are Ye Kya Hua (Dil To Pagal Hai, 1997)', mediaUrl: '' },
-      { id: 15, era: '80s', type: 'image', clue: 'Classic 80s Bollywood glamour! Name the song from this look.', answer: 'Hawa Hawaii (Mr. India, 1987)', mediaUrl: '' },
-      { id: 16, era: '2000s', type: 'image', clue: 'Vibrant 2000s wedding/party energy! Which song is this?', answer: 'Bole Chudiyan (Kabhi Khushi Kabhie Gham..., 2001)', mediaUrl: '' },
-      { id: 17, era: '90s', type: 'image', clue: 'A super-hit 90s road/train/celebration scene—name the song!', answer: 'Chaiyya Chaiyya (Dil Se.., 1998)', mediaUrl: '' },
-      { id: 18, era: '80s', type: 'image', clue: 'Retro 80s vibes! Guess the track.', answer: 'Om Shanti Om (Karz, 1980)', mediaUrl: '' },
-      { id: 19, era: '2000s', type: 'image', clue: 'Cool 2000s college/friendship aesthetic! Which song matches?', answer: 'Koi Kahe Kehta Rahe (Dil Chahta Hai, 2001)', mediaUrl: '' },
-      { id: 20, era: '90s', type: 'image', clue: '90s festive romance! Name this song.', answer: 'Didi Tera Devar Deewana (Hum Aapke Hain Koun..!, 1994)', mediaUrl: '' },
-      { id: 21, era: '80s', type: 'image', clue: '80s dance floor classic—can you guess the song?', answer: 'Yaad Aa Raha Hai (Disco Dancer, 1982)', mediaUrl: '' },
-      { id: 22, era: '2000s', type: 'image', clue: '2000s glamorous dance number—guess the song!', answer: 'Kajra Re (Bunty Aur Babli, 2005)', mediaUrl: '' },
-      { id: 23, era: '90s', type: 'image', clue: '90s monsoon/rainy day romance—name the track!', answer: 'Tip Tip Barsa Paani (Mohra, 1994)', mediaUrl: '' },
-      { id: 24, era: '80s', type: 'image', clue: '80s drama & emotion—which song is this?', answer: 'Zindagi Har Kadam Ek Nai Jung Hai (Meri Jung, 1985)', mediaUrl: '' },
-      { id: 25, era: '2000s', type: 'image', clue: '2000s festive celebration—guess the song!', answer: 'Dola Re Dola (Devdas, 2002)', mediaUrl: '' },
-      { id: 26, era: '90s', type: 'image', clue: '90s evergreen duet—name the song!', answer: 'Pehla Nasha (Jo Jeeta Wohi Sikandar, 1992)', mediaUrl: '' },
+      // Image hint slots (13) — Visual clues without movie titles
+      { id: 14, era: '90s', type: 'image', clue: 'Visual Clue: Look closely at the 90s stage outfits and choreography to spot this hit.', answer: 'Are Re Are Ye Kya Hua (Dil To Pagal Hai, 1997)', mediaUrl: '' },
+      { id: 15, era: '80s', type: 'image', clue: 'Visual Clue: A playful 80s costume look with sunglasses and mischief—name the track.', answer: 'Hawa Hawaii (Mr. India, 1987)', mediaUrl: '' },
+      { id: 16, era: '2000s', type: 'image', clue: 'Visual Clue: Grand shaadi colors, bangles, and a big family dance floor—which song is this?', answer: 'Bole Chudiyan (Kabhi Khushi Kabhie Gham..., 2001)', mediaUrl: '' },
+      { id: 17, era: '90s', type: 'image', clue: 'Visual Clue: Dancing atop a moving train through scenic landscapes—guess the song.', answer: 'Chaiyya Chaiyya (Dil Se.., 1998)', mediaUrl: '' },
+      { id: 18, era: '80s', type: 'image', clue: 'Visual Clue: Retro spotlight and dramatic 80s stage energy—can you name this song?', answer: 'Om Shanti Om (Karz, 1980)', mediaUrl: '' },
+      { id: 19, era: '2000s', type: 'image', clue: 'Visual Clue: Cool modern friendship vibes and coastal road-trip energy—which song is it?', answer: 'Koi Kahe Kehta Rahe (Dil Chahta Hai, 2001)', mediaUrl: '' },
+      { id: 20, era: '90s', type: 'image', clue: 'Visual Clue: A colorful family celebration with teasing and laughter—name the song.', answer: 'Didi Tera Devar Deewana (Hum Aapke Hain Koun..!, 1994)', mediaUrl: '' },
+      { id: 21, era: '80s', type: 'image', clue: 'Visual Clue: Neon 80s stage lights and synth-pop swagger—guess the song.', answer: 'Yaad Aa Raha Hai (Disco Dancer, 1982)', mediaUrl: '' },
+      { id: 22, era: '2000s', type: 'image', clue: 'Visual Clue: Traditional attire with a punchy, foot-tapping beat—which song matches?', answer: 'Kajra Re (Bunty Aur Babli, 2005)', mediaUrl: '' },
+      { id: 23, era: '90s', type: 'image', clue: 'Visual Clue: Heavy rain and a classic 90s dance sequence—name the song.', answer: 'Tip Tip Barsa Paani (Mohra, 1994)', mediaUrl: '' },
+      { id: 24, era: '80s', type: 'image', clue: 'Visual Clue: Emotional, heartfelt 80s storytelling—which song is this?', answer: 'Zindagi Har Kadam Ek Nai Jung Hai (Meri Jung, 1985)', mediaUrl: '' },
+      { id: 25, era: '2000s', type: 'image', clue: 'Visual Clue: Lavish festive sets and synchronized classical-style dance—guess the song.', answer: 'Dola Re Dola (Devdas, 2002)', mediaUrl: '' },
+      { id: 26, era: '90s', type: 'image', clue: 'Visual Clue: Soft, romantic 90s cinematography capturing first love—name the song.', answer: 'Pehla Nasha (Jo Jeeta Wohi Sikandar, 1992)', mediaUrl: '' },
 
-      // Audio clip slots (12)
-      { id: 27, era: '90s', type: 'audio', clue: 'Listen closely to this 90s melody and name the song!', answer: 'Tujhe Dekha To (Dilwale Dulhania Le Jayenge, 1995)', mediaUrl: '' },
-      { id: 28, era: '80s', type: 'audio', clue: 'Catchy 80s beat! Which song is playing?', answer: 'Ek Do Teen (Tezaab, 1988)', mediaUrl: '' },
-      { id: 29, era: '2000s', type: 'audio', clue: 'Upbeat 2000s rhythm—name this Bollywood hit!', answer: 'Koi Mil Gaya Title Track (2003)', mediaUrl: '' },
-      { id: 30, era: '90s', type: 'audio', clue: 'Romantic 90s tune—can you identify it?', answer: 'Chura Ke Dil Mera (Main Khiladi Tu Anari, 1994)', mediaUrl: '' },
-      { id: 31, era: '80s', type: 'audio', clue: 'Classic 80s Kishore Kumar / Asha Bhosle vibe—guess the song!', answer: 'Chandni O Meri Chandni (Chandni, 1989)', mediaUrl: '' },
-      { id: 32, era: '2000s', type: 'audio', clue: 'Energetic 2000s hook—name the song!', answer: 'Mauja Hi Mauja (Jab We Met, 2007)', mediaUrl: '' },
-      { id: 33, era: '90s', type: 'audio', clue: '90s feel-good anthem—which song is this?', answer: 'Aankhon Mein Base Ho Tum (Takkar, 1995)', mediaUrl: '' },
-      { id: 34, era: '80s', type: 'audio', clue: '80s musical nostalgia—guess the track!', answer: 'Mere Sang Sang (Chandni, 1989)', mediaUrl: '' },
-      { id: 35, era: '2000s', type: 'audio', clue: '2000s wedding/sangeet favorite—name the song!', answer: 'Sajda / Mahi Ve (Kal Ho Naa Ho, 2003)', mediaUrl: '' },
-      { id: 36, era: '90s', type: 'audio', clue: '90s chartbuster—can you name it?', answer: 'Ruk Ja O Dil Deewane (Dilwale Dulhania Le Jayenge, 1995)', mediaUrl: '' },
-      { id: 37, era: '80s', type: 'audio', clue: '80s dance classic—guess the song!', answer: 'Raat Baaki Baat Baaki (Namak Halaal, 1982)', mediaUrl: '' },
-      { id: 38, era: '2000s', type: 'audio', clue: '2000s blockbuster melody—name the song!', answer: 'Kal Ho Naa Ho Title Track (2003)', mediaUrl: '' },
+      // Audio clip slots (12) — Audio clues without movie titles
+      { id: 27, era: '90s', type: 'audio', clue: 'Audio Clue: Listen to this sweeping 90s romantic ballad—which song is it?', answer: 'Tujhe Dekha To (Dilwale Dulhania Le Jayenge, 1995)', mediaUrl: '' },
+      { id: 28, era: '80s', type: 'audio', clue: 'Audio Clue: Listen for the upbeat counting rhythm that made this 80s track famous.', answer: 'Ek Do Teen (Tezaab, 1988)', mediaUrl: '' },
+      { id: 29, era: '2000s', type: 'audio', clue: 'Audio Clue: A bright, energetic 2000s title melody—can you name it?', answer: 'Koi Mil Gaya Title Track (2003)', mediaUrl: '' },
+      { id: 30, era: '90s', type: 'audio', clue: 'Audio Clue: A catchy 90s duet with playful romance—guess the song.', answer: 'Chura Ke Dil Mera (Main Khiladi Tu Anari, 1994)', mediaUrl: '' },
+      { id: 31, era: '80s', type: 'audio', clue: 'Audio Clue: A cheerful, breezy late-80s melody—which song is playing?', answer: 'Chandni O Meri Chandni (Chandni, 1989)', mediaUrl: '' },
+      { id: 32, era: '2000s', type: 'audio', clue: 'Audio Clue: A lively Punjabi-infused 2000s dance track—name the song.', answer: 'Mauja Hi Mauja (Jab We Met, 2007)', mediaUrl: '' },
+      { id: 33, era: '90s', type: 'audio', clue: 'Audio Clue: A melodious mid-90s love song—can you identify it?', answer: 'Aankhon Mein Base Ho Tum (Takkar, 1995)', mediaUrl: '' },
+      { id: 34, era: '80s', type: 'audio', clue: 'Audio Clue: A tender, melodic late-80s duet—guess the song.', answer: 'Mere Sang Sang (Chandni, 1989)', mediaUrl: '' },
+      { id: 35, era: '2000s', type: 'audio', clue: 'Audio Clue: A rich, festive 2000s wedding-vibe song—name the track.', answer: 'Mahi Ve (Kal Ho Naa Ho, 2003)', mediaUrl: '' },
+      { id: 36, era: '90s', type: 'audio', clue: 'Audio Clue: A brisk, romantic 90s song full of charm—which song is this?', answer: 'Ruk Ja O Dil Deewane (Dilwale Dulhania Le Jayenge, 1995)', mediaUrl: '' },
+      { id: 37, era: '80s', type: 'audio', clue: 'Audio Clue: A late-night party mood from the early 80s—guess the song.', answer: 'Raat Baaki Baat Baaki (Namak Halaal, 1982)', mediaUrl: '' },
+      { id: 38, era: '2000s', type: 'audio', clue: 'Audio Clue: An emotional, unforgettable 2000s piano-and-vocal theme—name the song.', answer: 'Kal Ho Naa Ho Title Track (2003)', mediaUrl: '' },
 
-      // Video clip slots (12)
-      { id: 39, era: '90s', type: 'video', clue: 'Watch the 90s choreography—which song is this?', answer: 'Dhak Dhak Karne Laga (Beta, 1992)', mediaUrl: '' },
-      { id: 40, era: '80s', type: 'video', clue: 'Iconic 80s dance sequence—name the song!', answer: 'Pag Ghungroo Baandh (Namak Halaal, 1982)', mediaUrl: '' },
-      { id: 41, era: '2000s', type: 'video', clue: 'High-energy 2000s dance clip—guess the song!', answer: 'Senorita / Desi Girl (Dostana, 2008)', mediaUrl: '' },
-      { id: 42, era: '90s', type: 'video', clue: 'Classic 90s romance scene—which song is it?', answer: 'Yeh Kaali Kaali Aankhen (Baazigar, 1993)', mediaUrl: '' },
-      { id: 43, era: '80s', type: 'video', clue: '80s Bollywood drama & music—name the song!', answer: 'Dard-E-Dil (Karz, 1980)', mediaUrl: '' },
-      { id: 44, era: '2000s', type: 'video', clue: '2000s road trip & celebration—guess the song!', answer: 'Woh Ladki Hai Kahan (Dil Chahta Hai, 2001)', mediaUrl: '' },
-      { id: 45, era: '90s', type: 'video', clue: '90s festive song—can you name it?', answer: 'M Bole To (Jaane Tu... Ya Jaane Na / 90s Classics)', mediaUrl: '' },
-      { id: 46, era: '80s', type: 'video', clue: '80s disco/party clip—which song is this?', answer: 'Jawani Janeman (Namak Halaal, 1982)', mediaUrl: '' },
-      { id: 47, era: '2000s', type: 'video', clue: '2000s upbeat dance number—name the song!', answer: 'Crazy Kia Re (Dhoom 2, 2006)', mediaUrl: '' },
-      { id: 48, era: '90s', type: 'video', clue: '90s iconic song—guess the title!', answer: 'Tum Paas Aaye (Kuch Kuch Hota Hai, 1998)', mediaUrl: '' },
-      { id: 49, era: '80s', type: 'video', clue: '80s memorable melody—which song is it?', answer: 'Tu Mujhe Kabool (Khuda Gawah / 80s Classics)', mediaUrl: '' },
-      { id: 50, era: '2000s', type: 'video', clue: '2000s grand finale vibe—name the song!', answer: 'Deewangi Deewangi (Om Shanti Om, 2007)', mediaUrl: '' }
+      // Video clip slots (12) — Video clues without movie titles
+      { id: 39, era: '90s', type: 'video', clue: 'Video Clue: Watch the expressive 90s dance moves and rhythm—which song is it?', answer: 'Dhak Dhak Karne Laga (Beta, 1992)', mediaUrl: '' },
+      { id: 40, era: '80s', type: 'video', clue: 'Video Clue: Watch the lively 80s ensemble dance—name this song.', answer: 'Jawani Janeman (Namak Halaal, 1982)', mediaUrl: '' },
+      { id: 41, era: '2000s', type: 'video', clue: 'Video Clue: Watch the stylish beachside 2000s choreography—guess the song.', answer: 'Desi Girl (Dostana, 2008)', mediaUrl: '' },
+      { id: 42, era: '90s', type: 'video', clue: 'Video Clue: A dramatic, catchy 90s thriller dance number—which song is this?', answer: 'Yeh Kaali Kaali Aankhen (Baazigar, 1993)', mediaUrl: '' },
+      { id: 43, era: '80s', type: 'video', clue: 'Video Clue: A soulful, moody 80s song sequence—can you name it?', answer: 'Dard-E-Dil (Karz, 1980)', mediaUrl: '' },
+      { id: 44, era: '2000s', type: 'video', clue: 'Video Clue: Upbeat 2000s romance with fun transitions—guess the song.', answer: 'Woh Ladki Hai Kahan (Dil Chahta Hai, 2001)', mediaUrl: '' },
+      { id: 45, era: '90s', type: 'video', clue: 'Video Clue: A sweet, nostalgic 90s closeness track—which song is it?', answer: 'Tum Paas Aaye (Kuch Kuch Hota Hai, 1998)', mediaUrl: '' },
+      { id: 46, era: '80s', type: 'video', clue: 'Video Clue: Classic 80s golden-era style and melody—name the song.', answer: 'Pyar Karne Wale (Shaan, 1980)', mediaUrl: '' },
+      { id: 47, era: '2000s', type: 'video', clue: 'Video Clue: High-octane 2000s choreography with bold energy—guess the song.', answer: 'Crazy Kia Re (Dhoom 2, 2006)', mediaUrl: '' },
+      { id: 48, era: '90s', type: 'video', clue: 'Video Clue: A joyful 90s wedding celebration song—which song is this?', answer: 'Didi Tera Devar Deewana (Hum Aapke Hain Koun..!, 1994)', mediaUrl: '' },
+      { id: 49, era: '80s', type: 'video', clue: 'Video Clue: An energetic 80s dance floor favorite—name the song.', answer: 'Kaate Nahin Kat Te (Mr. India, 1987)', mediaUrl: '' },
+      { id: 50, era: '2000s', type: 'video', clue: 'Video Clue: A star-studded 2000s finale celebration—guess the song!', answer: 'Deewangi Deewangi (Om Shanti Om, 2007)', mediaUrl: '' }
     ];
 
     let gameState = {
@@ -691,23 +692,23 @@
     };
 
     window.pressBuzzer = async function() {
-      if (!playerInfo.id || gameState.phase !== 'playing') return;
+      if (buzzerLock || !playerInfo.id || gameState.phase !== 'playing') return;
       const queue = Array.isArray(gameState.buzzQueue) ? [...gameState.buzzQueue] : [];
       const alreadyBuzzed = queue.some(b => b.playerId === playerInfo.id);
       if (alreadyBuzzed) return;
 
+      buzzerLock = true;
       sfx.buzz();
+
       const entry = {
         playerId: playerInfo.id,
         name: playerInfo.name,
         team: playerInfo.team,
         timestamp: Date.now()
       };
-      if (tvConn && tvConn.open) {
-        tvConn.send({ type: 'PLAYER_BUZZ', entry });
-      }
-      queue.push(entry);
 
+      // Optimistically update local queue immediately so a single tap always registers
+      queue.push(entry);
       const update = { buzzQueue: queue };
       if (!gameState.activeGuesser) {
         update.activeGuesser = {
@@ -718,7 +719,21 @@
         };
         update.lastGuesserTeam = entry.team;
       }
-      await saveGameState(update);
+
+      gameState = { ...gameState, ...update };
+      render();
+
+      if (tvConn && tvConn.open) {
+        try {
+          tvConn.send({ type: 'PLAYER_BUZZ', entry });
+        } catch (e) {}
+      }
+
+      try {
+        await saveGameState(update);
+      } finally {
+        buzzerLock = false;
+      }
     };
 
     window.updateTeamNames = async function() {
@@ -987,7 +1002,7 @@
           <div class="flex items-center gap-3">
             <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-pink-500 flex items-center justify-center text-2xl shadow-lg">🎬</div>
             <div>
-              <h1 class="font-display text-xl sm:text-2xl font-black tracking-tight text-amber-300 leading-none">FILMY BUZZ!</h1>
+              <h1 class="font-display text-xl sm:text-2xl font-black tracking-tight text-amber-300 leading-none">BOLLY BUZZ</h1>
               <p class="text-xs text-purple-200/80 font-semibold mt-0.5">Room: <span class="text-white tracking-widest">${gameState.roomCode}</span> • Round ${(gameState.currentRoundIndex || 0) + 1} / ${gameState.hints.length}</p>
             </div>
           </div>
