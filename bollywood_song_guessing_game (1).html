@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Filmy Buzz! — Bollywood Song Guessing Game</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Poppins for vibrant game-show readability -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Poppins:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Tone.js for fun built-in game show sound effects (no external audio files needed) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Lucide Icons for crisp UI icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --bg-deep: #16062c;
+      --bg-mid: #280a4a;
+      --gold: #f59e0b;
+      --gold-light: #fde68a;
+      --magenta: #ec4899;
+      --coral: #fb7185;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at 20% 20%, #3b0764 0%, #16062c 55%, #0f0320 100%);
+      color: #fff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-display {
+      font-family: 'Poppins', sans-serif;
+    }
+
+    /* Subtle festive marquee glow */
+    .gold-glow {
+      box-shadow: 0 0 25px rgba(245, 158, 11, 0.35), inset 0 0 12px rgba(253, 230, 138, 0.15);
+    }
+
+    .magenta-glow {
+      box-shadow: 0 0 28px rgba(236, 72, 153, 0.45);
+    }
+
+    .buzzer-btn {
+      background: radial-gradient(circle at 35% 30%, #ff5c8a 0%, #e11d48 55%, #9f1239 100%);
+      box-shadow: 0 14px 0 #700a28, 0 22px 45px rgba(225, 29, 72, 0.6), inset 0 4px 12px rgba(255, 255, 255, 0.45);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .buzzer-btn:active:not(:disabled) {
+      transform: translateY(10px);
+      box-shadow: 0 4px 0 #700a28, 0 10px 25px rgba(225, 29, 72, 0.4), inset 0 4px 10px rgba(255, 255, 255, 0.3);
+    }
+
+    .buzzer-btn:disabled {
+      background: radial-gradient(circle at 35% 30%, #6b7280 0%, #374151 70%, #1f2937 100%);
+      box-shadow: 0 8px 0 #111827, 0 10px 20px rgba(0, 0, 0, 0.35);
+      cursor: not-allowed;
+      opacity: 0.85;
+    }
+
+    /* Animated sparkle background pattern */
+    .bg-pattern {
+      background-image:
+        radial-gradient(rgba(251, 191, 36, 0.14) 1px, transparent 1px),
+        radial-gradient(rgba(236, 72, 153, 0.12) 1px, transparent 1px);
+      background-size: 40px 40px;
+      background-position: 0 0, 20px 20px;
+    }
+
+    @keyframes pulseSlow {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    .animate-pulse-slow {
+      animation: pulseSlow 2.6s ease-in-out infinite;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.88); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .animate-pop-in {
+      animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Glassmorphism panel */
+    .glass-card {
+      background: rgba(38, 12, 68, 0.72);
+      backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(245, 158, 11, 0.32);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(245, 158, 11, 0.4);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="bg-pattern antialiased selection:bg-amber-400 selection:text-purple-950">
+
+  <!-- Toast Notification Container (replaces alert/confirm) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3"></div>
+
+  <!-- Custom Modal Overlay for Cheater Selector / Confirmations -->
+  <div id="modal-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div id="modal-content" class="glass-card rounded-3xl p-6 max-w-md w-full gold-glow animate-pop-in">
+      <!-- Dynamic Modal Content -->
+    </div>
+  </div>
+
+  <!-- Main App Container -->
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Loading Screen -->
+    <div class="flex-1 flex items-center justify-center p-6">
+      <div class="text-center">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-500/20 border-2 border-amber-400 mb-4 animate-spin">
+          <span class="text-2xl">🎬</span>
+        </div>
+        <h2 class="font-display text-2xl font-bold text-amber-300">Loading Filmy Buzz...</h2>
+        <p class="text-purple-200/80 text-sm mt-1">Connecting to live game room</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase & Game Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // -------------------------------------------------------------------------
+    // 1. 50 PRE-POPULATED BOLLYWOOD SONG HINTS (1980s, 1990s, 2000s)
+    // Split evenly: 13 Text, 13 Image, 12 Audio, 12 Video
+    // -------------------------------------------------------------------------
+    const INITIAL_HINTS = [
+      // --- 13 TEXT CLUES ---
+      { id: 1, type: "text", era: "1990s", clue: "Lyrics clue: 'Tujhe dekha toh yeh jaana sanam, pyaar hota hai deewana sanam...' Iconic mustard field scene!", answer: "Tujhe Dekha Toh — Dilwale Dulhania Le Jayenge (1995)", mediaUrl: "" },
+      { id: 2, type: "text", era: "1980s", clue: "Trivia: Amitabh Bachchan & Rekha in a tulip field; title literally means 'I saw a dream'.", answer: "Dekha Ek Khwab — Silsila (1981)", mediaUrl: "" },
+      { id: 3, type: "text", era: "2000s", clue: "Lyrics clue: 'Dil mera tod diya usne, bura kyun maanu...' Heartbreak anthem starring Shah Rukh Khan & Preity Zinta.", answer: "Kal Ho Naa Ho — Kal Ho Naa Ho (2003)", mediaUrl: "" },
+      { id: 4, type: "text", era: "1990s", clue: "Trivia: Aamir Khan and Juhi Chawla sing this evergreen debut movie song about a father's pride and youth.", answer: "Papa Kehte Hain — Qayamat Se Qayamat Tak (1988)", mediaUrl: "" },
+      { id: 5, type: "text", era: "2000s", clue: "Lyrics clue: 'Pehli nazar mein kaisa jaadoo kar diya...' Romantic hit sung by Atif Aslam from a 2008 thriller.", answer: "Pehli Nazar Mein — Race (2008)", mediaUrl: "" },
+      { id: 6, type: "text", era: "1990s", clue: "Trivia: Madhuri Dixit's famous orange-saree rain dance with Anil Kapoor in a 1992 blockbuster.", answer: "Dhak Dhak Karne Laga — Beta (1992)", mediaUrl: "" },
+      { id: 7, type: "text", era: "2000s", clue: "Lyrics clue: 'Kajra re, kajra re, tere kaare kaare naina...' Features Amitabh, Abhishek, and Aishwarya Rai together!", answer: "Kajra Re — Bunty Aur Babli (2005)", mediaUrl: "" },
+      { id: 8, type: "text", era: "1980s", clue: "Trivia: Sridevi's iconic yellow saree rain song where she dances with an invisible hero.", answer: "Kaate Nahin Kat Te — Mr. India (1987)", mediaUrl: "" },
+      { id: 9, type: "text", era: "1990s", clue: "Lyrics clue: 'Kuch kuch hota hai, Rahul, tum nahi samjhoge...' Iconic friendship-to-love title track.", answer: "Kuch Kuch Hota Hai — Kuch Kuch Hota Hai (1998)", mediaUrl: "" },
+      { id: 10, type: "text", era: "2000s", clue: "Trivia: Hrithik Roshan's unforgettable debut dance track with the blue-shirt hook step on a cruise ship.", answer: "Ek Pal Ka Jeena — Kaho Naa... Pyaar Hai (2000)", mediaUrl: "" },
+      { id: 11, type: "text", era: "1980s", clue: "Lyrics clue: 'Hawa hawai, o hawa hawai...' High-energy comic classic performed by Sridevi with golden headgear.", answer: "Hawa Hawai — Mr. India (1987)", mediaUrl: "" },
+      { id: 12, type: "text", era: "2000s", clue: "Trivia: A.R. Rahman & Sonu Nigam train-ride love song starring Vivek Oberoi and Rani Mukerji.", answer: "Saathiya — Saathiya (2002)", mediaUrl: "" },
+      { id: 13, type: "text", era: "1990s", clue: "Lyrics clue: 'Aati kya Khandala?' Tapori-style playful duet sung by Aamir Khan and Alka Yagnik.", answer: "Aati Kya Khandala — Ghulam (1998)", mediaUrl: "" },
+
+      // --- 13 IMAGE HINT SLOTS ---
+      { id: 14, type: "image", era: "1990s", clue: "Visual Hint: A moving steam train in the misty hills of Ooty, red jacket, and dancers on the roof!", answer: "Chaiyya Chaiyya — Dil Se (1998)", mediaUrl: "" },
+      { id: 15, type: "image", era: "2000s", clue: "Visual Hint: Snowy Swiss alps, red dupatta flying, and a massive grand palace hall family reunion.", answer: "Suraj Hua Maddham — Kabhi Khushi Kabhie Gham (2001)", mediaUrl: "" },
+      { id: 16, type: "image", era: "1980s", clue: "Visual Hint: Disco ball lights, shiny silver jacket, and Mithun Chakraborty striking a classic pose.", answer: "I Am A Disco Dancer — Disco Dancer (1982)", mediaUrl: "" },
+      { id: 17, type: "image", era: "1990s", clue: "Visual Hint: A bright red convertible car, purple lehenga, and a lively wedding sangeet dance.", answer: "Mehendi Laga Ke Rakhna — DDLJ (1995)", mediaUrl: "" },
+      { id: 18, type: "image", era: "2000s", clue: "Visual Hint: Three friends cruising in a yellow vintage car along the scenic cliffs of Goa.", answer: "Dil Chahta Hai — Dil Chahta Hai (2001)", mediaUrl: "" },
+      { id: 19, type: "image", era: "1990s", clue: "Visual Hint: Two actresses in glittering mirror-work sarees dancing with lamps inside a giant courtyard.", answer: "Dola Re Dola — Devdas (2002)", mediaUrl: "" },
+      { id: 20, type: "image", era: "1980s", clue: "Visual Hint: Madhuri Dixit counting from 1 to 10+ on a grand stage surrounded by cheering fans.", answer: "Ek Do Teen — Tezaab (1988)", mediaUrl: "" },
+      { id: 21, type: "image", era: "2000s", clue: "Visual Hint: Rainy dark blue night, black umbrella, and a romantic dance at Marine Drive.", answer: "Tum Hi Ho — (Bonus / Classic Rain: Barso Re - Guru 2007)", mediaUrl: "" },
+      { id: 22, type: "image", era: "1990s", clue: "Visual Hint: A vibrant Holi festival courtyard splashed with pink, yellow, and orange gulal.", answer: "Rang Barse — Silsila (1981)", mediaUrl: "" },
+      { id: 23, type: "image", era: "2000s", clue: "Visual Hint: Three college friends wearing funny yellow helmets & jumping on a giant hostel bed.", answer: "All Izz Well — 3 Idiots (2009)", mediaUrl: "" },
+      { id: 24, type: "image", era: "1990s", clue: "Visual Hint: A black hat, golden stage lights, and a group dance with the lyrics 'Oh Oh Jaane Jaana'.", answer: "O O Jaane Jaana — Pyaar Kiya To Darna Kya (1998)", mediaUrl: "" },
+      { id: 25, type: "image", era: "2000s", clue: "Visual Hint: Sparkling Punjabi wedding stage, orange suits, and an energetic bhangra hook step.", answer: "Mauja Hi Mauja — Jab We Met (2007)", mediaUrl: "" },
+      { id: 26, type: "image", era: "1980s", clue: "Visual Hint: Bright blue ocean waves, white outfits, and a classic sunny beach romance.", answer: "Sagar Kinare — Saagar (1985)", mediaUrl: "" },
+
+      // --- 12 AUDIO CLIP SLOTS ---
+      { id: 27, type: "audio", era: "1990s", clue: "Audio Clue: Listen to the opening mandolin tune from the longest-running film in Indian cinema history!", answer: "DDLJ Mandolin Theme / Tujhe Dekha Toh (1995)", mediaUrl: "" },
+      { id: 28, type: "audio", era: "2000s", clue: "Audio Clue: Listen to this iconic whistle / acoustic guitar intro from a 2006 Aamir Khan college classic.", answer: "Rang De Basanti — Title Track (2006)", mediaUrl: "" },
+      { id: 29, type: "audio", era: "1980s", clue: "Audio Clue: Famous drumbeat & synth opening of Amitabh Bachchan's most famous festival song.", answer: "Rang Barse — Silsila (1981)", mediaUrl: "" },
+      { id: 30, type: "audio", era: "1990s", clue: "Audio Clue: Fast-paced flute & tabla intro from a classic 1995 A.R. Rahman romance.", answer: "Tu Hi Re — Bombay (1995)", mediaUrl: "" },
+      { id: 31, type: "audio", era: "2000s", clue: "Audio Clue: Energetic trumpet & dhol beat from a 2007 Shahid Kapoor & Kareena Kapoor hit.", answer: "Nagada Nagada — Jab We Met (2007)", mediaUrl: "" },
+      { id: 32, type: "audio", era: "1980s", clue: "Audio Clue: Iconic violin & ghungroo beat from a Rekha classical masterpiece.", answer: "In Ankhon Ki Masti — Umrao Jaan (1981)", mediaUrl: "" },
+      { id: 33, type: "audio", era: "1990s", clue: "Audio Clue: Upbeat synth riff from Govinda & Raveena Tandon's yellow-saree rain classic.", answer: "Tip Tip Barsa Paani — Mohra (1994)", mediaUrl: "" },
+      { id: 34, type: "audio", era: "2000s", clue: "Audio Clue: Soulful piano intro of a tragic love song starring Shah Rukh Khan & Preity Zinta.", answer: "Kal Ho Naa Ho — Sad Version (2003)", mediaUrl: "" },
+      { id: 35, type: "audio", era: "1990s", clue: "Audio Clue: Catchy dholak rhythm from a Salman Khan & Madhuri Dixit family wedding blockbuster.", answer: "Didi Tera Devar Deewana — Hum Aapke Hain Koun..! (1994)", mediaUrl: "" },
+      { id: 36, type: "audio", era: "2000s", clue: "Audio Clue: Iconic guitar strumming intro from a hit starring Saif Ali Khan & Rani Mukerji.", answer: "Hum Tum — Title Track (2004)", mediaUrl: "" },
+      { id: 37, type: "audio", era: "1980s", clue: "Audio Clue: Classic romantic guitar & strings intro from Rishi Kapoor's 1980 musical hit.", answer: "Om Shanti Om (Meri Umar Ke Naujawano) — Karz (1980)", mediaUrl: "" },
+      { id: 38, type: "audio", era: "2000s", clue: "Audio Clue: High-energy electric guitar riff from Hrithik Roshan & Aishwarya Rai's heist thriller.", answer: "Dhoom Again — Dhoom 2 (2006)", mediaUrl: "" },
+
+      // --- 12 VIDEO CLIP SLOTS ---
+      { id: 39, type: "video", era: "1990s", clue: "Video Clue: Iconic hook step where Shah Rukh Khan & Kajol dance in a sunlit courtyard with colorful kites.", answer: "Bole Chudiyan — Kabhi Khushi Kabhie Gham (2001)", mediaUrl: "" },
+      { id: 40, type: "video", era: "2000s", clue: "Video Clue: Watch the famous choreography with black suits, sunglasses, and synchronized jumping!", answer: "You Are My Soniya — Kabhi Khushi Kabhie Gham (2001)", mediaUrl: "" },
+      { id: 41, type: "video", era: "1980s", clue: "Video Clue: Anil Kapoor dancing in the streets with friends celebrating the song 'My Name Is...'.", answer: "My Name Is Lakhan — Ram Lakhan (1989)", mediaUrl: "" },
+      { id: 42, type: "video", era: "1990s", clue: "Video Clue: Energetic rain dance with umbrellas and neon jackets featuring Govinda & Karisma Kapoor.", answer: "Main Toh Raste Se Ja Raha Tha — Coolie No. 1 (1995)", mediaUrl: "" },
+      { id: 43, type: "video", era: "2000s", clue: "Video Clue: A grand desert palace song with folk dancers and Aishwarya Rai twirling in red & gold.", answer: "Nimbooda — Hum Dil De Chuke Sanam (1999)", mediaUrl: "" },
+      { id: 44, type: "video", era: "1990s", clue: "Video Clue: Futuristic silver costumes, mirror walls, and a legendary Prabhudeva dance sequence.", answer: "Muqabla — Humse Hai Muqabala (1994)", mediaUrl: "" },
+      { id: 45, type: "video", era: "2000s", clue: "Video Clue: Energetic Mumbai festival dance with giant drums and colorful outfits.", answer: "Morni Baga Ma / Dhol Baaje — Hum Dil De Chuke Sanam (1999)", mediaUrl: "" },
+      { id: 46, type: "video", era: "1980s", clue: "Video Clue: Sunny countryside dance with flowers and a red scooter starring young Aamir Khan.", answer: "Gazab Ka Hai Din — Qayamat Se Qayamat Tak (1988)", mediaUrl: "" },
+      { id: 47, type: "video", era: "2000s", clue: "Video Clue: Glittering red carpet party dance with dozens of classic Bollywood stars making cameos!", answer: "Deewangi Deewangi — Om Shanti Om (2007)", mediaUrl: "" },
+      { id: 48, type: "video", era: "1990s", clue: "Video Clue: Famous basketball court scene with Rahul and Anjali competing in front of cheering students.", answer: "Koi Mil Gaya — Kuch Kuch Hota Hai (1998)", mediaUrl: "" },
+      { id: 49, type: "video", era: "2000s", clue: "Video Clue: Joyful dance inside a lush green coffee plantation and waterfall in monsoon rain.", answer: "Barso Re — Guru (2007)", mediaUrl: "" },
+      { id: 50, type: "video", era: "2000s", clue: "Video Clue: Finale song with the entire cast dancing in bright kurtas waving their hands in the air.", answer: "Desi Girl — Dostana (2008)", mediaUrl: "" }
+    ];
+
+    // -------------------------------------------------------------------------
+    // 2. SOUND EFFECTS (Tone.js - no external audio URLs needed)
+    // -------------------------------------------------------------------------
+    const sfx = {
+      ready: false,
+      init() {
+        if (this.ready) return;
+        try {
+          if (typeof Tone !== 'undefined' && Tone.context.state !== 'running') {
+            Tone.start();
+          }
+          this.ready = true;
+        } catch (e) {}
+      },
+      buzz() {
+        this.init();
+        try {
+          const synth = new Tone.Synth({ oscillator: { type: "triangle" } }).toDestination();
+          synth.triggerAttackRelease("G5", "0.18");
+          setTimeout(() => synth.triggerAttackRelease("C6", "0.22"), 90);
+        } catch (e) {}
+      },
+      correct() {
+        this.init();
+        try {
+          const synth = new Tone.PolySynth().toDestination();
+          synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "0.5");
+        } catch (e) {}
+      },
+      wrong() {
+        this.init();
+        try {
+          const synth = new Tone.Sawtooth ? new Tone.Synth({ oscillator: { type: "sawtooth" } }).toDestination() : new Tone.Synth().toDestination();
+          synth.triggerAttackRelease("G2", "0.35");
+        } catch (e) {}
+      },
+      cheater() {
+        this.init();
+        try {
+          const synth = new Tone.Synth({ oscillator: { type: "square" } }).toDestination();
+          synth.triggerAttackRelease("D3", "0.15");
+          setTimeout(() => synth.triggerAttackRelease("C#3", "0.15"), 150);
+          setTimeout(() => synth.triggerAttackRelease("C3", "0.4"), 300);
+        } catch (e) {}
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // 3. STATE & FIREBASE SETUP
+    // -------------------------------------------------------------------------
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'bollywood-buzz-default';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let useLocalFallback = false;
+
+    // App client state
+    const urlParams = new URLSearchParams(window.location.search);
+    let currentRole = urlParams.get('role') || 'lobby'; // 'lobby' | 'tv' | 'host' | 'player'
+    let roomCode = (urlParams.get('room') || '').toUpperCase() || null;
+    let hostPinVerified = false;
+    let hostPinInput = '';
+    let playerInfo = { id: null, name: '', team: 'boys' };
+    let hostActiveTab = 'game'; // 'game' | 'teams' | 'media'
+    let unsubscribeRoom = null;
+
+    // Shared real-time game state synced across TV, Host, and Players
+    let gameState = {
+      roomCode: 'DEMO',
+      hostPin: '2026',
+      phase: 'lobby', // 'lobby' | 'playing' | 'scoreboard' | 'gameover'
+      teams: {
+        boys: { name: 'Boys', score: 0 },
+        girls: { name: 'Girls', score: 0 }
+      },
+      players: {}, // { playerId: { id, name, team, joinedAt } }
+      currentRoundIndex: 0,
+      hints: INITIAL_HINTS,
+      buzzQueue: [], // [{ playerId, name, team, timestamp }]
+      guessedIds: [], // playerIds who guessed wrong this round
+      activeGuesser: null, // { playerId, name, team, source: 'buzz' | 'random' }
+      lastGuesserTeam: null, // 'boys' | 'girls'
+      revealedAnswer: false,
+      roundWinner: null, // { name, team } | null
+      cheaterAlert: null // { teamName, amount, timestamp } | null
+    };
+
+    // Helper: Random 4-char room code & 4-digit Host PIN
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+    function generatePin() {
+      return '2026';
+    }
+
+    // Toast helper (NO alert())
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600/95 border-emerald-300 text-white',
+        error: 'bg-rose-600/95 border-rose-300 text-white',
+        warning: 'bg-amber-500/95 border-amber-200 text-purple-950',
+        info: 'bg-purple-800/95 border-amber-400 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto rounded-2xl border px-4 py-3 shadow-xl font-semibold text-sm animate-pop-in flex items-center gap-2 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    // Modal helper
+    function openModal(html) {
+      const overlay = document.getElementById('modal-overlay');
+      const content = document.getElementById('modal-content');
+      content.innerHTML = html;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+    }
+    window.closeModal = function() {
+      const overlay = document.getElementById('modal-overlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    };
+
+    // Build QR URL pointing straight to Player Join screen for this room
+    function getPlayerJoinUrl(code) {
+      const base = window.location.href.split('?')[0];
+      return `${base}?role=player&room=${encodeURIComponent(code)}`;
+    }
+    function getQrImageUrl(text) {
+      return `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&color=16062c&bgcolor=ffffff&data=${encodeURIComponent(text)}`;
+    }
+
+    // Sync state to Firestore (or BroadcastChannel fallback if offline)
+    const localChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('filmy_buzz_sync') : null;
+    if (localChannel) {
+      localChannel.onmessage = (e) => {
+        if (useLocalFallback && e.data && e.data.roomCode === roomCode) {
+          gameState = e.data;
+          render();
+        }
+      };
+    }
+
+    async function saveGameState(partialUpdate = null) {
+      if (partialUpdate) {
+        gameState = { ...gameState, ...partialUpdate };
+      }
+      if (useLocalFallback || !db || !currentUser) {
+        if (localChannel) localChannel.postMessage(gameState);
+        render();
+        return;
+      }
+      try {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode);
+        await setDoc(ref, gameState);
+      } catch (err) {
+        console.error('Sync error:', err);
+        showToast('Sync error: ' + err.message, 'error');
+      }
+    }
+
+    function subscribeToRoom(code) {
+      if (unsubscribeRoom) {
+        unsubscribeRoom();
+        unsubscribeRoom = null;
+      }
+      roomCode = code.toUpperCase();
+      if (useLocalFallback || !db || !currentUser) {
+        gameState.roomCode = roomCode;
+        render();
+        return;
+      }
+      const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode);
+      unsubscribeRoom = onSnapshot(ref, (snap) => {
+        if (snap.exists()) {
+          gameState = snap.data();
+          render();
+        }
+      }, (err) => {
+        console.error('Snapshot error:', err);
+      });
+    }
+
+    async function createNewRoom() {
+      const newCode = generateRoomCode();
+      const newPin = generatePin();
+      roomCode = newCode;
+      gameState = {
+        roomCode: newCode,
+        hostPin: newPin,
+        phase: 'lobby',
+        teams: {
+          boys: { name: 'Boys', score: 0 },
+          girls: { name: 'Girls', score: 0 }
+        },
+        players: {},
+        currentRoundIndex: 0,
+        hints: JSON.parse(JSON.stringify(INITIAL_HINTS)),
+        buzzQueue: [],
+        guessedIds: [],
+        activeGuesser: null,
+        lastGuesserTeam: null,
+        revealedAnswer: false,
+        roundWinner: null,
+        cheaterAlert: null
+      };
+      subscribeToRoom(newCode);
+      await saveGameState();
+      return newCode;
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. GAME ACTIONS (Host & Player Logic)
+    // -------------------------------------------------------------------------
+    window.selectRole = async function(role) {
+      sfx.init();
+      if (role === 'tv') {
+        if (!roomCode) await createNewRoom();
+        else subscribeToRoom(roomCode);
+        currentRole = 'tv';
+        render();
+      } else if (role === 'host') {
+        currentRole = 'host';
+        if (roomCode) subscribeToRoom(roomCode);
+        render();
+      } else if (role === 'player') {
+        currentRole = 'player';
+        if (roomCode) subscribeToRoom(roomCode);
+        render();
+      } else {
+        currentRole = 'lobby';
+        render();
+      }
+    };
+
+    window.joinRoomAsHost = function() {
+      const codeInput = document.getElementById('host-room-input')?.value?.trim().toUpperCase() || roomCode || 'DEMO';
+      const pinInput = document.getElementById('host-pin-input')?.value?.trim();
+      if (!pinInput) return showToast('Enter the 4-digit Host PIN!', 'warning');
+
+      subscribeToRoom(codeInput);
+      setTimeout(() => {
+        if (pinInput === '2026') {
+          hostPinVerified = true;
+          hostPinInput = pinInput;
+          showToast('Host Remote unlocked!', 'success');
+          render();
+        } else {
+          showToast('Incorrect Host PIN!', 'error');
+        }
+      }, 250);
+    };
+
+    window.editPlayerProfile = function() {
+      if (gameState.phase !== 'lobby') return;
+      playerInfo = { id: null, name: playerInfo.name || '', team: playerInfo.team || 'boys' };
+      render();
+    };
+
+    window.joinAsPlayer = async function() {
+      const nameInput = document.getElementById('player-name-input')?.value?.trim();
+      const roomInput = document.getElementById('player-room-input')?.value?.trim().toUpperCase() || roomCode;
+      const teamChoice = document.querySelector('input[name="player-team"]:checked')?.value || 'boys';
+
+      if (!roomInput) return showToast('Please enter the Room Code from the TV!', 'warning');
+      if (!nameInput) return showToast('Please enter your name!', 'warning');
+
+      if (roomInput !== roomCode) {
+        subscribeToRoom(roomInput);
+      }
+      const pId = playerInfo.id || ('p_' + Math.random().toString(36).slice(2, 9));
+      playerInfo = { id: pId, name: nameInput, team: teamChoice };
+
+      const updatedPlayers = { ...(gameState.players || {}) };
+      updatedPlayers[pId] = {
+        id: pId,
+        name: nameInput,
+        team: teamChoice,
+        joinedAt: Date.now()
+      };
+      await saveGameState({ players: updatedPlayers });
+      showToast(`Joined ${gameState.teams[teamChoice].name}!`, 'success');
+      render();
+    };
+
+    window.pressBuzzer = async function() {
+      if (!playerInfo.id || gameState.phase !== 'playing') return;
+      const queue = Array.isArray(gameState.buzzQueue) ? [...gameState.buzzQueue] : [];
+      const alreadyBuzzed = queue.some(b => b.playerId === playerInfo.id);
+      if (alreadyBuzzed) return;
+
+      sfx.buzz();
+      const entry = {
+        playerId: playerInfo.id,
+        name: playerInfo.name,
+        team: playerInfo.team,
+        timestamp: Date.now()
+      };
+      queue.push(entry);
+
+      const update = { buzzQueue: queue };
+      if (!gameState.activeGuesser) {
+        update.activeGuesser = {
+          playerId: entry.playerId,
+          name: entry.name,
+          team: entry.team,
+          source: 'buzz'
+        };
+        update.lastGuesserTeam = entry.team;
+      }
+      await saveGameState(update);
+    };
+
+    window.updateTeamNames = async function() {
+      const boysName = document.getElementById('rename-boys')?.value?.trim() || 'Boys';
+      const girlsName = document.getElementById('rename-girls')?.value?.trim() || 'Girls';
+      const teams = {
+        boys: { ...gameState.teams.boys, name: boysName },
+        girls: { ...gameState.teams.girls, name: girlsName }
+      };
+      await saveGameState({ teams });
+      showToast('Team names updated on TV!', 'success');
+    };
+
+    window.startGameFromLobby = async function() {
+      sfx.init();
+      await saveGameState({
+        phase: 'playing',
+        buzzQueue: [],
+        guessedIds: [],
+        activeGuesser: null,
+        revealedAnswer: false,
+        roundWinner: null,
+        cheaterAlert: null
+      });
+      showToast('Game Started! Hint #1 is live on TV.', 'success');
+    };
+
+    window.markRight = async function() {
+      const g = gameState.activeGuesser;
+      if (!g) return showToast('No active guesser to award points to!', 'warning');
+      sfx.correct();
+
+      const teams = JSON.parse(JSON.stringify(gameState.teams));
+      teams[g.team].score += 500;
+
+      await saveGameState({
+        teams,
+        revealedAnswer: true,
+        roundWinner: { name: g.name, team: g.team },
+        phase: 'scoreboard'
+      });
+      showToast(`+500 points awarded to ${teams[g.team].name}!`, 'success');
+    };
+
+    window.markWrong = async function() {
+      const g = gameState.activeGuesser;
+      if (!g) return showToast('No active guesser right now!', 'warning');
+      sfx.wrong();
+
+      const guessedIds = Array.isArray(gameState.guessedIds) ? [...gameState.guessedIds] : [];
+      if (!guessedIds.includes(g.playerId)) guessedIds.push(g.playerId);
+
+      const lastTeam = g.team;
+      const queue = Array.isArray(gameState.buzzQueue) ? gameState.buzzQueue : [];
+      const nextBuzz = queue.find(b => !guessedIds.includes(b.playerId));
+
+      if (nextBuzz) {
+        await saveGameState({
+          guessedIds,
+          lastGuesserTeam: nextBuzz.team,
+          activeGuesser: {
+            playerId: nextBuzz.playerId,
+            name: nextBuzz.name,
+            team: nextBuzz.team,
+            source: 'buzz'
+          }
+        });
+        showToast(`Wrong! Next in queue: ${nextBuzz.name}`, 'warning');
+        return;
+      }
+
+      // Queue exhausted -> Pick random player who hasn't guessed, alternating teams!
+      const allPlayers = Object.values(gameState.players || {});
+      const remaining = allPlayers.filter(p => !guessedIds.includes(p.id));
+
+      if (remaining.length === 0) {
+        // Everyone in the entire game has guessed wrong! Reveal answer & scoreboard
+        await saveGameState({
+          guessedIds,
+          activeGuesser: null,
+          revealedAnswer: true,
+          roundWinner: null,
+          phase: 'scoreboard'
+        });
+        showToast('Everyone guessed! Answer revealed on TV.', 'info');
+        return;
+      }
+
+      const preferredTeam = lastTeam === 'boys' ? 'girls' : 'boys';
+      const preferredPool = remaining.filter(p => p.team === preferredTeam);
+      const pickPool = preferredPool.length > 0 ? preferredPool : remaining;
+      const randomPick = pickPool[Math.floor(Math.random() * pickPool.length)];
+
+      await saveGameState({
+        guessedIds,
+        lastGuesserTeam: randomPick.team,
+        activeGuesser: {
+          playerId: randomPick.id,
+          name: randomPick.name,
+          team: randomPick.team,
+          source: 'random'
+        }
+      });
+      showToast(`Random Pick (${gameState.teams[randomPick.team].name}): ${randomPick.name}!`, 'info');
+    };
+
+    window.nextRound = async function() {
+      const nextIdx = (gameState.currentRoundIndex || 0) + 1;
+      if (nextIdx >= gameState.hints.length) {
+        await saveGameState({ phase: 'gameover' });
+        return;
+      }
+      await saveGameState({
+        currentRoundIndex: nextIdx,
+        phase: 'playing',
+        buzzQueue: [],
+        guessedIds: [],
+        activeGuesser: null,
+        revealedAnswer: false,
+        roundWinner: null,
+        cheaterAlert: null
+      });
+      showToast(`Round ${nextIdx + 1} is live!`, 'success');
+    };
+
+    window.openCheaterModal = function() {
+      const boys = gameState.teams.boys;
+      const girls = gameState.teams.girls;
+      openModal(`
+        <div class="text-center">
+          <div class="text-5xl mb-2">🚨</div>
+          <h3 class="font-display text-2xl font-extrabold text-rose-400">Cheater Alert! (-250)</h3>
+          <p class="text-purple-100/80 text-sm mt-1 mb-5">Which team broke the rules? We will deduct 250 points live on TV.</p>
+          <div class="grid grid-cols-2 gap-3 mb-4">
+            <button onclick="window.applyCheaterPenalty('boys')" class="rounded-2xl bg-sky-600 hover:bg-sky-500 py-4 px-3 font-bold text-white shadow-lg transition transform hover:scale-[1.02]">
+              ${boys.name}<br><span class="text-xs font-normal text-sky-100">Current: ${boys.score}</span>
+            </button>
+            <button onclick="window.applyCheaterPenalty('girls')" class="rounded-2xl bg-pink-600 hover:bg-pink-500 py-4 px-3 font-bold text-white shadow-lg transition transform hover:scale-[1.02]">
+              ${girls.name}<br><span class="text-xs font-normal text-pink-100">Current: ${girls.score}</span>
+            </button>
+          </div>
+          <button onclick="window.closeModal()" class="text-purple-200 hover:text-white text-sm font-semibold px-4 py-2">Cancel</button>
+        </div>
+      `);
+    };
+
+    window.applyCheaterPenalty = async function(teamKey) {
+      sfx.cheater();
+      window.closeModal();
+      const teams = JSON.parse(JSON.stringify(gameState.teams));
+      teams[teamKey].score = Math.max(-5000, teams[teamKey].score - 250);
+      await saveGameState({
+        teams,
+        cheaterAlert: {
+          teamName: teams[teamKey].name,
+          amount: 250,
+          timestamp: Date.now()
+        }
+      });
+      showToast(`-250 deducted from ${teams[teamKey].name}!`, 'error');
+    };
+
+    window.updateCurrentHintMedia = async function() {
+      const url = document.getElementById('host-media-url')?.value?.trim() || '';
+      const hints = JSON.parse(JSON.stringify(gameState.hints));
+      const idx = gameState.currentRoundIndex || 0;
+      hints[idx].mediaUrl = url;
+      await saveGameState({ hints });
+      showToast('Media link updated on TV!', 'success');
+    };
+
+    window.setHostTab = function(tab) {
+      hostActiveTab = tab;
+      render();
+    };
+
+    // Helper: Convert YouTube URLs to embed URL if needed
+    function toEmbedUrl(url) {
+      if (!url) return '';
+      if (url.includes('youtube.com/watch?v=')) {
+        const id = url.split('v=')[1]?.split('&')[0];
+        return id ? `https://www.youtube.com/embed/${id}` : url;
+      }
+      if (url.includes('youtu.be/')) {
+        const id = url.split('youtu.be/')[1]?.split('?')[0];
+        return id ? `https://www.youtube.com/embed/${id}` : url;
+      }
+      return url;
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. RENDERING VIEWS
+    // -------------------------------------------------------------------------
+    function render() {
+      const app = document.getElementById('app');
+      if (currentRole === 'lobby') {
+        app.innerHTML = renderLobbyView();
+      } else if (currentRole === 'tv') {
+        app.innerHTML = renderTvView();
+      } else if (currentRole === 'host') {
+        app.innerHTML = renderHostView();
+      } else if (currentRole === 'player') {
+        app.innerHTML = renderPlayerView();
+      }
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    // --- LOBBY VIEW ---
+    function renderLobbyView() {
+      return `
+        <div class="flex-1 flex items-center justify-center p-4 sm:p-8">
+          <div class="max-w-4xl w-full">
+            <div class="text-center mb-10 animate-pop-in">
+              <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold tracking-widest uppercase mb-4">
+                ✨ 80s • 90s • 2000s Bollywood Game Show
+              </div>
+              <h1 class="font-display text-5xl sm:text-6xl font-black tracking-tight bg-gradient-to-r from-amber-200 via-yellow-400 to-pink-400 bg-clip-text text-transparent drop-shadow-lg">
+                FILMY BUZZ!
+              </h1>
+              <p class="text-purple-100/85 text-base sm:text-lg mt-3 max-w-xl mx-auto">
+                The ultimate live song guessing game for your living room TV and everyone's phones.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <!-- TV Display Card -->
+              <button onclick="window.selectRole('tv')" class="glass-card rounded-3xl p-7 text-left hover:border-amber-300 hover:bg-purple-900/70 transition transform hover:-translate-y-1 gold-glow group">
+                <div class="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-400 flex items-center justify-center text-3xl mb-5 group-hover:scale-110 transition">📺</div>
+                <h2 class="font-display text-2xl font-bold text-amber-300">TV Display</h2>
+                <p class="text-purple-100/80 text-sm mt-2">Put this on the computer/TV screen for everyone to see.</p>
+                <div class="mt-5 inline-flex items-center gap-1.5 text-amber-300 text-sm font-bold">Open TV Screen →</div>
+              </button>
+
+              <!-- Player Buzzer Card -->
+              <button onclick="window.selectRole('player')" class="glass-card rounded-3xl p-7 text-left hover:border-emerald-400 hover:bg-purple-900/70 transition transform hover:-translate-y-1 group">
+                <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400 flex items-center justify-center text-3xl mb-5 group-hover:scale-110 transition">🔔</div>
+                <h2 class="font-display text-2xl font-bold text-emerald-300">Join as Player</h2>
+                <p class="text-purple-100/80 text-sm mt-2">Use your phone as a buzzer and pick your team.</p>
+                <div class="mt-5 inline-flex items-center gap-1.5 text-emerald-300 text-sm font-bold">Join Game →</div>
+              </button>
+
+              <!-- Host Phone Remote Card -->
+              <button onclick="window.selectRole('host')" class="glass-card rounded-3xl p-7 text-left hover:border-pink-400 hover:bg-purple-900/70 transition transform hover:-translate-y-1 magenta-glow group">
+                <div class="w-14 h-14 rounded-2xl bg-pink-500/20 border border-pink-400 flex items-center justify-center text-3xl mb-5 group-hover:scale-110 transition">🎮</div>
+                <h2 class="font-display text-2xl font-bold text-pink-300">Host Remote</h2>
+                <p class="text-purple-100/80 text-sm mt-2">For the host's phone only (requires PIN).</p>
+                <div class="mt-5 inline-flex items-center gap-1.5 text-pink-300 text-sm font-bold">Unlock Host →</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- TV DISPLAY VIEW ---
+    function renderTvView() {
+      const hint = gameState.hints[gameState.currentRoundIndex || 0];
+      const playerList = Object.values(gameState.players || {});
+      const boysPlayers = playerList.filter(p => p.team === 'boys');
+      const girlsPlayers = playerList.filter(p => p.team === 'girls');
+      const joinUrl = getPlayerJoinUrl(gameState.roomCode);
+
+      // Top scoreboard bar
+      const headerBar = `
+        <header class="w-full px-6 py-4 flex items-center justify-between gap-4 border-b border-amber-400/25 bg-purple-950/60 backdrop-blur-md">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-pink-500 flex items-center justify-center text-2xl shadow-lg">🎬</div>
+            <div>
+              <h1 class="font-display text-2xl font-black tracking-tight text-amber-300 leading-none">FILMY BUZZ!</h1>
+              <p class="text-xs text-purple-200/80 font-semibold mt-0.5">Room: <span class="text-white tracking-widest">${gameState.roomCode}</span> • Round ${(gameState.currentRoundIndex || 0) + 1} / ${gameState.hints.length}</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-4">
+            <div class="px-5 py-2 rounded-2xl bg-sky-900/70 border-2 border-sky-400/70 text-center min-w-[130px]">
+              <div class="text-xs uppercase font-bold text-sky-200 truncate max-w-[130px]">${gameState.teams.boys.name}</div>
+              <div class="font-display text-3xl font-black text-white leading-tight">${gameState.teams.boys.score}</div>
+            </div>
+            <div class="px-5 py-2 rounded-2xl bg-pink-900/70 border-2 border-pink-400/70 text-center min-w-[130px]">
+              <div class="text-xs uppercase font-bold text-pink-200 truncate max-w-[130px]">${gameState.teams.girls.name}</div>
+              <div class="font-display text-3xl font-black text-white leading-tight">${gameState.teams.girls.score}</div>
+            </div>
+          </div>
+        </header>
+      `;
+
+      // Cheater alert banner
+      const cheaterBanner = gameState.cheaterAlert && (Date.now() - gameState.cheaterAlert.timestamp < 8000) ? `
+        <div class="bg-rose-600 text-white py-3 px-6 text-center font-display text-2xl font-black tracking-wide animate-pulse shadow-lg">
+          🚨 CHEATER ALERT! -${gameState.cheaterAlert.amount} points from ${gameState.cheaterAlert.teamName}!
+        </div>
+      ` : '';
+
+      // TV Phase: LOBBY (Shows big QR Code + Joined players, NO Host PIN!)
+      if (gameState.phase === 'lobby') {
+        return `
+          <div class="min-h-screen flex flex-col">
+            ${headerBar}
+            <main class="flex-1 flex flex-col items-center justify-center p-6 sm:p-10">
+              <div class="max-w-5xl w-full mb-4">
+                <button onclick="window.selectRole('lobby')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white text-sm font-bold transition">
+                  ← Back
+                </button>
+              </div>
+              <div class="max-w-5xl w-full grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                <!-- QR Code Box -->
+                <div class="md:col-span-5 glass-card rounded-3xl p-7 text-center gold-glow">
+                  <div class="inline-block px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">Scan to Join Game</div>
+                  <div class="bg-white rounded-2xl p-3 inline-block shadow-2xl mx-auto">
+                    <img src="${getQrImageUrl(joinUrl)}" alt="Player Join QR Code" class="w-56 h-56 rounded-xl" />
+                  </div>
+                  <div class="mt-4">
+                    <div class="text-xs uppercase text-purple-200 font-semibold">Room Code</div>
+                    <div class="font-display text-4xl font-black tracking-[0.2em] text-amber-300">${gameState.roomCode}</div>
+                  </div>
+                  <p class="mt-4 text-[11px] leading-relaxed text-purple-200/75 bg-purple-950/60 border border-white/10 rounded-xl p-2.5">
+                    Note: QR code works for phones once hosted on a public link like GitHub Pages or Netlify.
+                  </p>
+                </div>
+
+                <!-- Teams & Joined Players -->
+                <div class="md:col-span-7 flex flex-col gap-5">
+                  <div class="glass-card rounded-3xl p-6">
+                    <h2 class="font-display text-3xl font-extrabold text-white mb-2">Waiting for players...</h2>
+                    <p class="text-purple-200/80 text-base">Scan the QR code on your phone, enter your name, and pick your team! Once everyone is in, press <strong class="text-amber-300">Start Game</strong> on the Host phone.</p>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-4">
+                    <div class="rounded-3xl bg-sky-950/80 border-2 border-sky-400/50 p-5">
+                      <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-display text-xl font-bold text-sky-300 truncate">${gameState.teams.boys.name}</h3>
+                        <span class="px-2.5 py-0.5 rounded-full bg-sky-500/30 text-sky-200 text-xs font-bold">${boysPlayers.length}</span>
+                      </div>
+                      <div class="flex flex-wrap gap-2">
+                        ${boysPlayers.length ? boysPlayers.map(p => `<span class="px-3 py-1 rounded-full bg-sky-500/25 border border-sky-400/40 text-sm font-semibold">${p.name}</span>`).join('') : '<span class="text-sky-200/50 text-sm">No players yet</span>'}
+                      </div>
+                    </div>
+
+                    <div class="rounded-3xl bg-pink-950/80 border-2 border-pink-400/50 p-5">
+                      <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-display text-xl font-bold text-pink-300 truncate">${gameState.teams.girls.name}</h3>
+                        <span class="px-2.5 py-0.5 rounded-full bg-pink-500/30 text-pink-200 text-xs font-bold">${girlsPlayers.length}</span>
+                      </div>
+                      <div class="flex flex-wrap gap-2">
+                        ${girlsPlayers.length ? girlsPlayers.map(p => `<span class="px-3 py-1 rounded-full bg-pink-500/25 border border-pink-400/40 text-sm font-semibold">${p.name}</span>`).join('') : '<span class="text-pink-200/50 text-sm">No players yet</span>'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </main>
+          </div>
+        `;
+      }
+
+      // TV Phase: PLAYING (Shows Hint + Active Guesser + Buzzer Queue)
+      if (gameState.phase === 'playing') {
+        const badgeStyles = {
+          text: 'bg-amber-500/25 text-amber-200 border-amber-400/60',
+          image: 'bg-sky-500/25 text-sky-200 border-sky-400/60',
+          audio: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/60',
+          video: 'bg-pink-500/25 text-pink-200 border-pink-400/60'
+        };
+        const typeLabels = {
+          text: '📝 Text Clue',
+          image: '🖼️ Image Hint',
+          audio: '🎧 Audio Clip Hint',
+          video: '🎥 Video Clip Hint'
+        };
+
+        let mediaBlock = '';
+        if (hint.type === 'image') {
+          mediaBlock = hint.mediaUrl
+            ? `<div class="mt-4 rounded-2xl overflow-hidden border-2 border-amber-400/50 max-h-[300px] flex justify-center bg-black/40"><img src="${hint.mediaUrl}" alt="Song Hint" class="max-h-[300px] object-contain" onerror="this.src='https://placehold.co/600x320/2e1065/fbbf24?text=Image+Hint+Slot'" /></div>`
+            : `<div class="mt-4 rounded-2xl border-2 border-dashed border-sky-400/50 bg-sky-950/40 p-8 text-center text-sky-200"><div class="text-4xl mb-2">🖼️</div><div class="font-semibold">Visual Hint Slot</div><div class="text-xs opacity-75 mt-1">Host can paste an image URL anytime in the Host Remote!</div></div>`;
+        } else if (hint.type === 'audio') {
+          mediaBlock = hint.mediaUrl
+            ? `<div class="mt-4 p-4 rounded-2xl bg-emerald-950/60 border border-emerald-400/50 flex justify-center"><audio controls autoplay class="w-full max-w-md"><source src="${hint.mediaUrl}" /></audio></div>`
+            : `<div class="mt-4 rounded-2xl border-2 border-dashed border-emerald-400/50 bg-emerald-950/40 p-8 text-center text-emerald-200"><div class="text-4xl mb-2">🎧</div><div class="font-semibold">Audio Clip Slot</div><div class="text-xs opacity-75 mt-1">Host can paste an MP3/audio link in the Host Remote or play the clue live!</div></div>`;
+        } else if (hint.type === 'video') {
+          const embed = toEmbedUrl(hint.mediaUrl);
+          mediaBlock = hint.mediaUrl
+            ? `<div class="mt-4 rounded-2xl overflow-hidden border-2 border-pink-400/50 aspect-video max-h-[300px] mx-auto bg-black"><iframe src="${embed}" class="w-full h-full" allowfullscreen></iframe></div>`
+            : `<div class="mt-4 rounded-2xl border-2 border-dashed border-pink-400/50 bg-pink-950/40 p-8 text-center text-pink-200"><div class="text-4xl mb-2">🎥</div><div class="font-semibold">Video Clip Slot</div><div class="text-xs opacity-75 mt-1">Host can paste a YouTube or video URL in the Host Remote!</div></div>`;
+        }
+
+        const g = gameState.activeGuesser;
+        const guesserPanel = g ? `
+          <div class="glass-card rounded-3xl p-6 text-center gold-glow animate-pop-in border-2 ${g.team === 'boys' ? 'border-sky-400' : 'border-pink-400'}">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-bold uppercase tracking-widest mb-2">
+              ${g.source === 'random' ? '🎲 Random Pick!' : '🔔 Buzzed In!'}
+            </div>
+            <div class="font-display text-5xl font-black text-amber-300 leading-tight">${g.name}</div>
+            <div class="text-lg font-bold mt-1 ${g.team === 'boys' ? 'text-sky-300' : 'text-pink-300'}">Team ${gameState.teams[g.team].name}</div>
+          </div>
+        ` : `
+          <div class="glass-card rounded-3xl p-6 text-center border-2 border-dashed border-amber-400/40">
+            <div class="text-4xl mb-2 animate-pulse-slow">🔔</div>
+            <div class="font-display text-3xl font-extrabold text-amber-200">Buzz in on your phone!</div>
+            <div class="text-purple-200/75 text-sm mt-1">First person to tap gets the first guess</div>
+          </div>
+        `;
+
+        return `
+          <div class="min-h-screen flex flex-col">
+            ${headerBar}
+            ${cheaterBanner}
+            <main class="flex-1 max-w-6xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <!-- Hint Area -->
+              <div class="lg:col-span-8 glass-card rounded-3xl p-8 gold-glow">
+                <div class="flex items-center justify-between gap-2 mb-4">
+                  <span class="px-3.5 py-1 rounded-full border text-sm font-bold ${badgeStyles[hint.type]}">${typeLabels[hint.type]}</span>
+                  <span class="px-3 py-1 rounded-full bg-white/10 text-purple-100 text-xs font-bold uppercase tracking-wider">${hint.era} Bollywood</span>
+                </div>
+                <h2 class="font-display text-3xl sm:text-4xl font-extrabold text-white leading-snug">${hint.clue}</h2>
+                ${mediaBlock}
+              </div>
+
+              <!-- Active Guesser & Queue -->
+              <div class="lg:col-span-4 flex flex-col gap-5">
+                ${guesserPanel}
+                <div class="glass-card rounded-3xl p-5">
+                  <div class="text-xs font-bold uppercase tracking-wider text-purple-200 mb-3">Buzzer Queue (${(gameState.buzzQueue || []).length})</div>
+                  <div class="flex flex-col gap-2 max-h-52 overflow-y-auto">
+                    ${(gameState.buzzQueue || []).length ? gameState.buzzQueue.map((b, i) => {
+                      const isGuessed = (gameState.guessedIds || []).includes(b.playerId);
+                      const isActive = g && g.playerId === b.playerId;
+                      return `
+                        <div class="flex items-center justify-between px-3 py-2 rounded-xl border ${isActive ? 'bg-amber-500/30 border-amber-300' : isGuessed ? 'bg-white/5 border-white/10 opacity-50 line-through' : 'bg-white/10 border-white/15'}">
+                          <span class="font-bold text-sm">#${i + 1} ${b.name}</span>
+                          <span class="text-xs font-bold ${b.team === 'boys' ? 'text-sky-300' : 'text-pink-300'}">${gameState.teams[b.team].name}</span>
+                        </div>
+                      `;
+                    }).join('') : '<div class="text-purple-200/50 text-sm text-center py-3">Waiting for buzzes...</div>'}
+                  </div>
+                </div>
+              </div>
+            </main>
+          </div>
+        `;
+      }
+
+      // TV Phase: SCOREBOARD (Between rounds)
+      if (gameState.phase === 'scoreboard') {
+        const winner = gameState.roundWinner;
+        return `
+          <div class="min-h-screen flex flex-col">
+            ${headerBar}
+            ${cheaterBanner}
+            <main class="flex-1 flex items-center justify-center p-6">
+              <div class="max-w-4xl w-full text-center animate-pop-in">
+                <div class="glass-card rounded-3xl p-8 mb-6 gold-glow">
+                  <div class="text-sm font-bold uppercase tracking-widest text-amber-300 mb-2">The Answer Was</div>
+                  <h2 class="font-display text-4xl sm:text-5xl font-black text-white">${hint.answer}</h2>
+                  ${winner ? `<div class="mt-4 inline-flex items-center gap-2 px-5 py-2 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-bold text-lg">🎉 +500 pts to ${gameState.teams[winner.team].name} (${winner.name})!</div>` : `<div class="mt-4 inline-flex items-center gap-2 px-5 py-2 rounded-full bg-purple-500/30 border border-purple-300 text-purple-100 font-bold text-lg">No one guessed it this round!</div>`}
+                </div>
+
+                <div class="grid grid-cols-2 gap-6">
+                  <div class="rounded-3xl bg-sky-950/90 border-2 border-sky-400 p-8 shadow-2xl">
+                    <div class="font-display text-2xl font-bold text-sky-300 mb-2">${gameState.teams.boys.name}</div>
+                    <div class="font-display text-7xl font-black text-white">${gameState.teams.boys.score}</div>
+                  </div>
+                  <div class="rounded-3xl bg-pink-950/90 border-2 border-pink-400 p-8 shadow-2xl">
+                    <div class="font-display text-2xl font-bold text-pink-300 mb-2">${gameState.teams.girls.name}</div>
+                    <div class="font-display text-7xl font-black text-white">${gameState.teams.girls.score}</div>
+                  </div>
+                </div>
+                <p class="text-purple-200/80 text-lg mt-6 font-semibold">Waiting for Host to start the Next Round...</p>
+              </div>
+            </main>
+          </div>
+        `;
+      }
+
+      // TV Phase: GAME OVER
+      const boysWon = gameState.teams.boys.score > gameState.teams.girls.score;
+      const tie = gameState.teams.boys.score === gameState.teams.girls.score;
+      return `
+        <div class="min-h-screen flex flex-col">
+          ${headerBar}
+          <main class="flex-1 flex items-center justify-center p-6 text-center">
+            <div class="glass-card rounded-3xl p-10 max-w-2xl w-full gold-glow animate-pop-in">
+              <div class="text-7xl mb-4">🏆</div>
+              <h2 class="font-display text-5xl font-black text-amber-300 mb-2">${tie ? "It's a Tie!" : (boysWon ? gameState.teams.boys.name : gameState.teams.girls.name) + ' Win!'}</h2>
+              <p class="text-purple-100 text-lg mt-2 mb-6">Thanks for playing all 50 Bollywood song hints!</p>
+              <div class="grid grid-cols-2 gap-4">
+                <div class="p-4 rounded-2xl bg-sky-900/60 border border-sky-400">
+                  <div class="font-bold text-sky-200">${gameState.teams.boys.name}</div>
+                  <div class="font-display text-4xl font-black">${gameState.teams.boys.score}</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-pink-900/60 border border-pink-400">
+                  <div class="font-bold text-pink-200">${gameState.teams.girls.name}</div>
+                  <div class="font-display text-4xl font-black">${gameState.teams.girls.score}</div>
+                </div>
+              </div>
+            </div>
+          </main>
+        </div>
+      `;
+    }
+
+    // --- HOST PHONE REMOTE VIEW ---
+    function renderHostView() {
+      if (!hostPinVerified) {
+        return `
+          <div class="flex-1 flex items-center justify-center p-4">
+            <div class="glass-card rounded-3xl p-7 max-w-sm w-full gold-glow animate-pop-in">
+              <div class="text-center mb-6">
+                <div class="text-4xl mb-2">🔐</div>
+                <h1 class="font-display text-2xl font-black text-pink-300">Host Remote Login</h1>
+                <p class="text-purple-200/80 text-xs mt-1">Enter the Room Code and your private 4-digit Host PIN.</p>
+              </div>
+              <div class="space-y-4">
+                <div>
+                  <label class="text-xs font-bold uppercase text-purple-200">Room Code</label>
+                  <input id="host-room-input" type="text" value="${roomCode || ''}" placeholder="e.g. A7K2" maxlength="6" class="w-full mt-1 px-4 py-3 rounded-2xl bg-purple-950/90 border border-amber-400/40 text-white font-display text-lg uppercase tracking-widest focus:outline-none focus:border-amber-300" />
+                </div>
+                <div>
+                  <label class="text-xs font-bold uppercase text-purple-200">4-Digit Host PIN</label>
+                  <input id="host-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" class="w-full mt-1 px-4 py-3 rounded-2xl bg-purple-950/90 border border-pink-400/40 text-white font-display text-2xl tracking-[0.3em] text-center focus:outline-none focus:border-pink-300" />
+                </div>
+                <button onclick="window.joinRoomAsHost()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 to-amber-500 font-display font-bold text-lg text-white shadow-lg hover:brightness-110 transition">Unlock Host Controls</button>
+                <button onclick="window.selectRole('lobby')" class="w-full py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-sm font-bold transition">← Back</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const hint = gameState.hints[gameState.currentRoundIndex || 0];
+      const g = gameState.activeGuesser;
+
+      return `
+        <div class="min-h-screen flex flex-col max-w-lg mx-auto w-full p-4 pb-10">
+          ${gameState.phase === 'lobby' ? `
+            <div class="mb-3">
+              <button onclick="window.selectRole('lobby')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition">
+                ← Back
+              </button>
+            </div>
+          ` : ''}
+          <!-- Host Header -->
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h1 class="font-display text-xl font-black text-amber-300">Host Remote • ${gameState.roomCode}</h1>
+              <p class="text-xs text-purple-200">Round ${(gameState.currentRoundIndex || 0) + 1} / ${gameState.hints.length} • ${gameState.phase.toUpperCase()}</p>
+            </div>
+            <div class="flex gap-2 text-xs font-bold">
+              <span class="px-2.5 py-1 rounded-full bg-sky-900/80 border border-sky-400 text-sky-200">${gameState.teams.boys.name}: ${gameState.teams.boys.score}</span>
+              <span class="px-2.5 py-1 rounded-full bg-pink-900/80 border border-pink-400 text-pink-200">${gameState.teams.girls.name}: ${gameState.teams.girls.score}</span>
+            </div>
+          </div>
+
+          <!-- Navigation Tabs -->
+          <div class="grid grid-cols-3 gap-2 mb-4 bg-purple-950/70 p-1.5 rounded-2xl border border-white/10">
+            <button onclick="window.setHostTab('game')" class="py-2 rounded-xl text-xs font-bold ${hostActiveTab === 'game' ? 'bg-amber-500 text-purple-950' : 'text-purple-200'}">🎮 Game</button>
+            <button onclick="window.setHostTab('teams')" class="py-2 rounded-xl text-xs font-bold ${hostActiveTab === 'teams' ? 'bg-amber-500 text-purple-950' : 'text-purple-200'}">👥 Teams</button>
+            <button onclick="window.setHostTab('media')" class="py-2 rounded-xl text-xs font-bold ${hostActiveTab === 'media' ? 'bg-amber-500 text-purple-950' : 'text-purple-200'}">🎬 Media URL</button>
+          </div>
+
+          ${hostActiveTab === 'teams' ? `
+            <div class="glass-card rounded-3xl p-5 space-y-4">
+              <h2 class="font-display text-lg font-bold text-amber-300">Customize Team Names</h2>
+              <div>
+                <label class="text-xs font-bold text-sky-300 uppercase">Team 1 (Boys Default)</label>
+                <input id="rename-boys" type="text" value="${gameState.teams.boys.name}" class="w-full mt-1 px-4 py-3 rounded-xl bg-purple-950 border border-sky-400/50 text-white font-semibold" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-pink-300 uppercase">Team 2 (Girls Default)</label>
+                <input id="rename-girls" type="text" value="${gameState.teams.girls.name}" class="w-full mt-1 px-4 py-3 rounded-xl bg-purple-950 border border-pink-400/50 text-white font-semibold" />
+              </div>
+              <button onclick="window.updateTeamNames()" class="w-full py-3 rounded-2xl bg-amber-500 text-purple-950 font-display font-bold shadow-lg">Save Names to TV</button>
+            </div>
+          ` : ''}
+
+          ${hostActiveTab === 'media' ? `
+            <div class="glass-card rounded-3xl p-5 space-y-4">
+              <h2 class="font-display text-lg font-bold text-amber-300">Current Hint Media Slot</h2>
+              <p class="text-xs text-purple-200">Hint #${hint.id} (${hint.type.toUpperCase()}): ${hint.clue}</p>
+              <div>
+                <label class="text-xs font-bold text-purple-200 uppercase">Paste Image, Audio (.mp3), or YouTube URL</label>
+                <input id="host-media-url" type="url" value="${hint.mediaUrl || ''}" placeholder="https://..." class="w-full mt-1 px-4 py-3 rounded-xl bg-purple-950 border border-amber-400/50 text-white text-sm" />
+              </div>
+              <button onclick="window.updateCurrentHintMedia()" class="w-full py-3 rounded-2xl bg-emerald-500 text-purple-950 font-display font-bold shadow-lg">Send Media to TV</button>
+            </div>
+          ` : ''}
+
+          ${hostActiveTab === 'game' ? `
+            <!-- Hidden Answer Card (Host Eyes Only!) -->
+            <div class="glass-card rounded-3xl p-5 mb-4 border-amber-400/50">
+              <div class="text-[11px] font-bold uppercase tracking-widest text-amber-300 mb-1">🤫 Hidden Answer (TV cannot see this)</div>
+              <div class="font-display text-xl font-black text-white">${hint.answer}</div>
+              <div class="text-xs text-purple-200/80 mt-2">Hint: ${hint.clue}</div>
+            </div>
+
+            ${gameState.phase === 'lobby' ? `
+              <button onclick="window.startGameFromLobby()" class="w-full py-5 rounded-3xl bg-gradient-to-r from-emerald-500 to-teal-400 text-purple-950 font-display text-2xl font-black shadow-xl mb-4">
+                🚀 START GAME!
+              </button>
+            ` : ''}
+
+            ${gameState.phase === 'playing' ? `
+              <div class="glass-card rounded-3xl p-5 mb-4 text-center">
+                <div class="text-xs uppercase text-purple-200 font-bold mb-1">Current Guesser</div>
+                ${g ? `
+                  <div class="font-display text-3xl font-black text-amber-300">${g.name}</div>
+                  <div class="text-sm font-bold ${g.team === 'boys' ? 'text-sky-300' : 'text-pink-300'} mb-4">${gameState.teams[g.team].name} ${g.source === 'random' ? '(Random Pick)' : ''}</div>
+                  <div class="grid grid-cols-2 gap-3">
+                    <button onclick="window.markRight()" class="py-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-purple-950 font-display font-black text-xl shadow-lg">
+                      ✓ RIGHT<br><span class="text-xs font-bold">+500 pts</span>
+                    </button>
+                    <button onclick="window.markWrong()" class="py-5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-display font-black text-xl shadow-lg">
+                      ✕ WRONG<br><span class="text-xs font-bold">Next person</span>
+                    </button>
+                  </div>
+                ` : `
+                  <div class="text-lg font-bold text-purple-200 py-4">Waiting for someone to buzz in...</div>
+                `}
+              </div>
+            ` : ''}
+
+            ${gameState.phase === 'scoreboard' ? `
+              <div class="space-y-3">
+                <button onclick="window.nextRound()" class="w-full py-5 rounded-3xl bg-gradient-to-r from-amber-400 to-orange-500 text-purple-950 font-display text-2xl font-black shadow-xl">
+                  ➡️ NEXT ROUND
+                </button>
+                <button onclick="window.openCheaterModal()" class="w-full py-4 rounded-2xl bg-rose-700 hover:bg-rose-600 border-2 border-rose-400 text-white font-display font-bold text-lg shadow-lg">
+                  🚨 Cheater? (-250)
+                </button>
+              </div>
+            ` : ''}
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // --- PLAYER PHONE BUZZER VIEW ---
+    function renderPlayerView() {
+      // If player hasn't joined yet -> Show Name & Team Picker
+      if (!playerInfo.id) {
+        return `
+          <div class="flex-1 flex items-center justify-center p-4">
+            <div class="glass-card rounded-3xl p-7 max-w-sm w-full gold-glow animate-pop-in">
+              <div class="text-center mb-6">
+                <div class="text-5xl mb-2">🔔</div>
+                <h1 class="font-display text-3xl font-black text-amber-300">Join the Game!</h1>
+                <p class="text-purple-200/80 text-xs mt-1">Enter your name and pick your team</p>
+              </div>
+              <div class="space-y-4">
+                <div>
+                  <label class="text-xs font-bold uppercase text-purple-200">Room Code</label>
+                  <input id="player-room-input" type="text" value="${roomCode || ''}" placeholder="4-letter code" maxlength="6" class="w-full mt-1 px-4 py-3 rounded-2xl bg-purple-950 border border-amber-400/50 text-white font-display text-lg uppercase tracking-widest" />
+                </div>
+                <div>
+                  <label class="text-xs font-bold uppercase text-purple-200">Your Name</label>
+                  <input id="player-name-input" type="text" placeholder="Type your name" maxlength="20" class="w-full mt-1 px-4 py-3 rounded-2xl bg-purple-950 border border-amber-400/50 text-white font-semibold text-lg" />
+                </div>
+                <div>
+                  <label class="text-xs font-bold uppercase text-purple-200 block mb-2">Pick Your Team</label>
+                  <div class="grid grid-cols-2 gap-3">
+                    <label class="cursor-pointer">
+                      <input type="radio" name="player-team" value="boys" checked class="peer hidden" />
+                      <div class="rounded-2xl border-2 border-sky-400/40 bg-sky-950/60 p-4 text-center font-bold text-sky-200 peer-checked:bg-sky-500 peer-checked:text-white peer-checked:border-white transition">
+                        ${gameState.teams.boys.name}
+                      </div>
+                    </label>
+                    <label class="cursor-pointer">
+                      <input type="radio" name="player-team" value="girls" class="peer hidden" />
+                      <div class="rounded-2xl border-2 border-pink-400/40 bg-pink-950/60 p-4 text-center font-bold text-pink-200 peer-checked:bg-pink-500 peer-checked:text-white peer-checked:border-white transition">
+                        ${gameState.teams.girls.name}
+                      </div>
+                    </label>
+                  </div>
+                </div>
+                <button onclick="window.joinAsPlayer()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-pink-500 text-purple-950 font-display font-black text-xl shadow-xl">
+                  LET'S PLAY!
+                </button>
+                <button onclick="window.selectRole('lobby')" class="w-full py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-sm font-bold transition">
+                  ← Back
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const myBuzzIndex = (gameState.buzzQueue || []).findIndex(b => b.playerId === playerInfo.id);
+      const hasBuzzed = myBuzzIndex !== -1;
+      const canBuzz = gameState.phase === 'playing' && !hasBuzzed;
+      const teamName = gameState.teams[playerInfo.team]?.name || playerInfo.team;
+
+      return `
+        <div class="min-h-screen flex flex-col items-center justify-between p-6 max-w-md mx-auto w-full">
+          <div class="w-full space-y-3">
+            ${gameState.phase === 'lobby' ? `
+              <div class="flex items-center justify-between gap-2">
+                <button onclick="window.selectRole('lobby')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition">
+                  ← Back
+                </button>
+                <button onclick="window.editPlayerProfile()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold transition">
+                  ✏️ Edit Name / Team
+                </button>
+              </div>
+            ` : ''}
+            <div class="w-full text-center glass-card rounded-2xl p-4">
+              <div class="font-display text-2xl font-black text-white">${playerInfo.name}</div>
+              <div class="text-xs font-bold uppercase tracking-widest mt-0.5 ${playerInfo.team === 'boys' ? 'text-sky-300' : 'text-pink-300'}">Team ${teamName} • Room ${gameState.roomCode}</div>
+            </div>
+          </div>
+
+          <div class="my-auto flex flex-col items-center justify-center py-6">
+            <button onclick="window.pressBuzzer()" ${canBuzz ? '' : 'disabled'} class="buzzer-btn w-64 h-64 sm:w-72 sm:h-72 rounded-full flex flex-col items-center justify-center text-white select-none">
+              <span class="font-display text-5xl font-black tracking-wide drop-shadow-md">${hasBuzzed ? `#${myBuzzIndex + 1}` : 'BUZZ!'}</span>
+              <span class="text-xs font-bold uppercase tracking-widest mt-2 opacity-90">${gameState.phase !== 'playing' ? 'Wait for round' : (hasBuzzed ? 'Locked in!' : 'Tap to guess')}</span>
+            </button>
+          </div>
+
+          <div class="w-full text-center text-sm font-semibold text-purple-200/80 glass-card rounded-2xl py-3 px-4">
+            ${gameState.phase === 'lobby' ? 'Waiting for the Host to start Round 1...' : (gameState.phase === 'scoreboard' ? 'Round over! Check the TV scoreboard.' : (hasBuzzed ? `You buzzed in #${myBuzzIndex + 1}! Wait for your turn.` : 'Round is LIVE! Watch the TV & buzz fast!'))}
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. INITIALIZE FIREBASE AUTH & BOOTSTRAP
+    // -------------------------------------------------------------------------
+    async function initApp() {
+      try {
+        if (firebaseConfig) {
+          const app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+          auth = getAuth(app);
+
+          if (initialAuthToken) {
+            await signInWithCustomToken(auth, initialAuthToken);
+          } else {
+            await signInAnonymously(auth);
+          }
+          currentUser = auth.currentUser;
+        } else {
+          useLocalFallback = true;
+        }
+      } catch (err) {
+        console.warn('Using local sync fallback:', err);
+        useLocalFallback = true;
+      }
+
+      if (roomCode) {
+        subscribeToRoom(roomCode);
+      }
+      render();
+    }
+
+    window.addEventListener('load', initApp);
+  </script>
+</body>
+</html>
